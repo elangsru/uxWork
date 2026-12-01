@@ -259,7 +259,40 @@ export const completedTransactions: Transaction[] = [
   { id: "utfort-forrige-boliglaanet", ...dayInPreviousMonth(15), recipient: "Boliglånet", amountNok: 12345, accountKey: "felleskonto", type: "overforing", icon: "loan", message: "LÅN", toAccount: "1503 87 30196" },
   { id: "utfort-forrige-kari", ...dayInPreviousMonth(9), recipient: "Kari Nordmann", amountNok: 280, accountKey: "felleskonto", type: "betaling", avatarKind: "person", message: "Kino", toAccount: "1207 18 66342" },
   { id: "utfort-forrige-ask", ...dayInPreviousMonth(3), recipient: "ASK", amountNok: 1500, accountKey: "lonnskonto", type: "overforing", icon: "investment", toAccount: "1503 61 47820" },
+  // Eldre enn 30 dager. «Utførte» åpner på siste 30 dager, så disse vises
+  // først når man velger en lengre periode i datovelgeren.
+  ...olderCompleted(),
 ];
+
+/** Faste regninger og overføringer bakover i tid, fra 45 til 360 dager siden,
+ *  så «Siste 90 dg» og lengre perioder gir flere betalinger. Samme mottakere
+ *  hver gang; beløpet varierer litt med måneden så radene ikke er like. */
+function olderCompleted(): Transaction[] {
+  const recurring: (Omit<Transaction, "id" | "date" | "dateValue" | "amountNok"> & { amountNok: number; offset: number })[] = [
+    { recipient: "Tibber AS", amountNok: 1900, accountKey: "lonnskonto", type: "efaktura", avatarKind: "company", badge: "eFaktura", toAccount: "1503 40 21187", offset: 0 },
+    { recipient: "Telenor Norge AS", amountNok: 649, accountKey: "lonnskonto", type: "avtalegiro", avatarKind: "company", badge: "AvtaleGiro", toAccount: "7058 05 11274", offset: 6 },
+    { recipient: "Boliglånet", amountNok: 12345, accountKey: "felleskonto", type: "overforing", icon: "loan", message: "LÅN", toAccount: "1503 87 30196", offset: 11 },
+    { recipient: "ASK", amountNok: 1500, accountKey: "lonnskonto", type: "overforing", icon: "investment", toAccount: "1503 61 47820", offset: 17 },
+    { recipient: "Oslo Kommune", amountNok: 3870, accountKey: "felleskonto", type: "efaktura", avatarKind: "company", badge: "eFaktura", toAccount: "6345 06 12893", offset: 22 },
+  ];
+  const out: Transaction[] = [];
+  // Hver ~30. dag fra 45 dager tilbake til et år.
+  for (let month = 0; month < 11; month++) {
+    for (const { offset, amountNok, ...spec } of recurring) {
+      const days = 45 + month * 30 + offset;
+      if (days > 360) continue;
+      // Strøm svinger med årstiden, resten står fast.
+      const amount = spec.recipient === "Tibber AS" ? amountNok + ((month * 317) % 1400) : amountNok;
+      out.push({
+        ...spec,
+        id: `utfort-eldre-${month}-${offset}`,
+        ...relativeDate(-days),
+        amountNok: amount,
+      });
+    }
+  }
+  return out;
+}
 
 /** Demovarsler, slått på med «Show warnings» i verktøypanelet. Lå tidligere som
  *  en nøstet ternær inne i to ulike renderere, med samme tekst duplisert. */

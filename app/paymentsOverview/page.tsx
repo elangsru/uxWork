@@ -154,10 +154,30 @@ function AmountRangeFilter({ pending = false }: { pending?: boolean }) {
 const RECEIVED_FROM_FILTER_KEY = "/mottatt-fra";
 const RECEIVED_FROM_FILTER_LABEL = "Mottatt eFaktura fra";
 
-// «Mottaker» i filterboksen på «Utførte»: alle du har betalt til. Hver valgt
+// «Mottaker» i filterpanelet på «Til forfall» og «Utførte». Hver valgt
 // mottaker lagres som «/mottaker/<navn>», så de blir hver sin tag.
 const RECIPIENT_FILTER_KEY = "/mottaker";
 const RECIPIENT_FILTER_LABEL = "Mottaker";
+
+/** Alle mottakerne i listen, alfabetisk, til «Mottaker»-nedtrekket. Kontonummeret
+ *  vises under navnet når det finnes. */
+function recipientOptionsFor(list: Transaction[]): OwnerOption[] {
+  return [...new Map(list.map((t) => [t.recipient, t.toAccount]))]
+    .sort(([a], [b]) => a.localeCompare(b, LOCALE))
+    .map(([name, account]) => ({
+      selectedKey: name,
+      selectedValue: name,
+      content: account ? [name, account] : name,
+    }));
+}
+
+/** Navnene valgt i et flervalgsfilter, fra nøklene «<filterKey>/<navn>». */
+function selectedNames(filters: Record<string, unknown>, filterKey: string): string[] {
+  const prefix = `${filterKey}/`;
+  return Object.keys(filters)
+    .filter((k) => k.startsWith(prefix))
+    .map((k) => k.slice(prefix.length));
+}
 
 type OwnerOption = {
   selectedKey: string;
@@ -248,6 +268,26 @@ function NameSelectField({
   );
 }
 
+/** MultiNameSelectField som eget punkt i filterpanelet, med samme bredde som
+ *  «Mottatt eFaktura fra». Brukes til «Mottaker» på «Utførte». */
+function MultiNameSelectFilter({
+  filterKey,
+  label,
+  options,
+}: {
+  filterKey: string;
+  label: string;
+  options: OwnerOption[];
+}) {
+  return (
+    <Filter.Item label={label} filterKey={filterKey} defaultOpen>
+      <div className="po-receivedfrom">
+        <MultiNameSelectField filterKey={filterKey} label={label} options={options} labelSrOnly />
+      </div>
+    </Filter.Item>
+  );
+}
+
 /** Nedtrekk der man kan velge flere navn, ett om gangen. Hvert valg blir
  *  et eget filter «<filterKey>/<navn>», og dermed en egen tag med kryss —
  *  samme lagring som Filter.Selection. Feltet tømmes etter hvert valg, og navn
@@ -256,10 +296,12 @@ function MultiNameSelectField({
   filterKey,
   label,
   options,
+  labelSrOnly = false,
 }: {
   filterKey: string;
   label: string;
   options: OwnerOption[];
+  labelSrOnly?: boolean;
 }) {
   const { filters, setFilter } = Filter.useFilterContext();
   // Remount etter hvert valg, så feltet står tomt og klart for neste navn.
@@ -270,6 +312,7 @@ function MultiNameSelectField({
     <Autocomplete
       key={resetKey}
       label={label}
+      labelSrOnly={labelSrOnly}
       size="medium"
       data={available}
       placeholder={available.length < options.length ? "Legg til flere" : "Alle"}
@@ -303,13 +346,10 @@ function ReceivedFromSync({ active }: { active: boolean }) {
   return null;
 }
 
-// Statusfilteret (Filter.Selection «Status»): hvert valg lagres som
-// egen nøkkel «/status/<verdi>».
-// Stoppet = har et demovarsel som vises; ubekreftet = eFaktura som ikke er
-// godkjent ennå; alt annet er aktivt.
-const STATUS_FILTER_KEY = "/status";
+// Status på en betaling: stoppet = har et demovarsel som vises; ubekreftet =
+// eFaktura som ikke er godkjent ennå; alt annet er aktivt. Brukes av
+// redigeringsdialogene (initiallyStopped).
 type PaymentStatus = "aktiv" | "stoppet" | "ubekreftet";
-const PAYMENT_STATUSES: PaymentStatus[] = ["ubekreftet", "aktiv", "stoppet"];
 // Typefilteret står enten som ToggleButtons over listen eller, når «Show type
 // filter» er av, som Filter.Selection øverst i filterpanelet. paymentTypes er
 // kilden i begge tilfeller; TypeFilterSync speiler den inn i panelet.
@@ -372,6 +412,15 @@ type DateShortcut = {
 
 /** Snarveien som gir akkurat dette datointervallet, eller null (manuelt valg
  *  i kalenderen). Første treff vinner hvis to snarveier gir samme intervall. */
+/** Siste 30 dager t.o.m. i dag, som «YYYY-MM-DD». Standardperioden på
+ *  «Utførte», og samme datoer som snarveien «Siste 30 dg». */
+function last30Days(): DateRange {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(start.getDate() - 30);
+  return { start: isoLocalDate(start), end: isoLocalDate(end) };
+}
+
 function shortcutIndex(shortcuts: DateShortcut[], { start, end }: DateRange): number | null {
   const i = shortcuts.findIndex(
     (sc) => isoLocalDate(sc.startDate()) === start && isoLocalDate(sc.endDate()) === end,
@@ -444,11 +493,10 @@ export default function PaymentsOverview() {
   // eFaktura (TransactionRow).
   const [delaySeconds, setDelaySeconds] = useState("0");
   const responseDelayMs = Number(delaySeconds) * 1000;
-  // Samme forsinkelse for filterpanelene (type, status og beløp), én per
+  // Samme forsinkelse for filterpanelene (type og beløp), én per
   // fane siden de har hver sin Filter.Root.
   const forfallDelay = useDelayedFilters(responseDelayMs, [
     TYPE_FILTER_KEY,
-    STATUS_FILTER_KEY,
     AMOUNT_FILTER_KEY,
   ]);
   const completedDelay = useDelayedFilters(responseDelayMs, [TYPE_FILTER_KEY, AMOUNT_FILTER_KEY]);
@@ -494,8 +542,9 @@ export default function PaymentsOverview() {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [selectedAccountKey, setSelectedAccountKey] = useState<AccountKey | null>(null);
   const [amountRange, setAmountRange] = useState<AmountRange>({});
-  const [statuses, setStatuses] = useState<PaymentStatus[]>([]);
   const [receivedFrom, setReceivedFrom] = useState<string | null>(null);
+  // «Mottaker» i filterpanelet på «Til forfall»: flervalg, én tag per navn.
+  const [recipients, setRecipients] = useState<string[]>([]);
   const [showOnBehalfOf, setShowOnBehalfOf] = useState(false);
   const [showCompleted, setShowCompleted] = useState(false);
   const [completedGroupBy, setCompletedGroupBy] = useState("konto");
@@ -505,10 +554,12 @@ export default function PaymentsOverview() {
   // Kontovelgeren: spinner i feltet (i stedet for saldoen) til tiden er ute.
   const forfallAccount = useDelayedValue<AccountKey | null>(responseDelayMs, setSelectedAccountKey);
   const completedAccount = useDelayedValue<AccountKey | null>(responseDelayMs, setCompletedAccountKey);
-  const [completedStartDate, setCompletedStartDate] = useState("");
-  const [completedEndDate, setCompletedEndDate] = useState("");
-  const [appliedCompletedStartDate, setAppliedCompletedStartDate] = useState("");
-  const [appliedCompletedEndDate, setAppliedCompletedEndDate] = useState("");
+  // «Utførte» åpner på siste 30 dager, samme periode som snarveien «Siste 30
+  // dg». Eldre betalinger kommer først når man velger en lengre periode.
+  const [completedStartDate, setCompletedStartDate] = useState(() => last30Days().start);
+  const [completedEndDate, setCompletedEndDate] = useState(() => last30Days().end);
+  const [appliedCompletedStartDate, setAppliedCompletedStartDate] = useState(() => last30Days().start);
+  const [appliedCompletedEndDate, setAppliedCompletedEndDate] = useState(() => last30Days().end);
   // Snarveisknappene i datovelgerne. Definert her så onChange kan kjenne igjen
   // hvilken knapp som ble trykket (se shortcutIndex).
   const forfallShortcuts: DateShortcut[] = [
@@ -810,15 +861,14 @@ export default function PaymentsOverview() {
       (appliedEndDate === "" || t.dateValue <= appliedEndDate) &&
       (amountRange.min === undefined || t.amountNok >= amountRange.min) &&
       (amountRange.max === undefined || t.amountNok <= amountRange.max) &&
-      (statuses.length === 0 || statuses.includes(statusOf(t))) &&
+      (recipients.length === 0 || recipients.includes(t.recipient)) &&
       // eFaktura uten eier er dine egne.
       (activeReceivedFrom === null ||
         (t.type === "efaktura" && (t.invoiceOwner ?? SELF_OWNER) === activeReceivedFrom)) &&
-      // Statusvalget «eFaktura til godkjenning» og «Mottatt eFaktura fra» henter de
-      // ubekreftede fakturaene inn i listen, også når «Show unconfirmed
-      // eInvoices» er av — fakturaer på vegne av andre er alltid ubekreftede.
+      // «Mottatt eFaktura fra» henter de ubekreftede fakturaene inn i listen,
+      // også når «Show unconfirmed eInvoices» er av — fakturaer på vegne av
+      // andre er alltid ubekreftede.
       (showUnconfirmed ||
-        statuses.includes("ubekreftet") ||
         activeReceivedFrom !== null ||
         isSettled(t)),
   );
@@ -856,6 +906,12 @@ export default function PaymentsOverview() {
   ]
     .sort(compareOwners)
     .map(ownerOption);
+
+  // «Mottaker» på «Til forfall»: alle du har betalinger til som listen kan
+  // vise — ubekreftede eFakturaer bare når de vises i listen.
+  const forfallRecipientOptions = recipientOptionsFor(
+    allTransactions.filter((t) => showUnconfirmed || isSettled(t)),
+  );
 
   // Deg og alle personene bak svitsjen, også de som ennå ikke er lastet — et
   // valg der henter fakturaen inn først, som i Fakturaeier.
@@ -1076,18 +1132,11 @@ export default function PaymentsOverview() {
   // Alle du har betalt til, alfabetisk, til «Mottaker»-nedtrekket. Kontonummeret
   // står som andre linje, så det kan søkes på og skiller like navn; feltet
   // viser bare navnet når det er valgt.
-  const completedRecipientOptions = [
-    ...new Map(completedTransactions.map((t) => [t.recipient, t.toAccount])),
-  ]
-    .sort(([a], [b]) => a.localeCompare(b, LOCALE))
-    .map(([name, account]) => ({
-      selectedKey: name,
-      selectedValue: name,
-      content: account ? [name, account] : name,
-    }));
 
-  // «Utførte», nyeste først, filtrert på samme måte som «Til forfall» — minus
-  // status, siden en utført betaling alltid er gjennomført.
+  const completedRecipientOptions = recipientOptionsFor(completedTransactions);
+
+  // «Utførte», nyeste først, filtrert på samme måte som «Til forfall», pluss
+  // mottaker.
   const completedSorted = completedTransactions
     .filter(
       (t) =>
@@ -1126,13 +1175,6 @@ export default function PaymentsOverview() {
         header={`${acct.name} ${acct.number}`}
         rows={txs}
         overlineFor={(tx) => tx.date}
-        footer={
-          // Gjør ingenting ennå — skal etter hvert føre til alle betalinger
-          // på kontoen.
-          <Anchor href="#" onClick={(e: React.MouseEvent) => e.preventDefault()}>
-            Se flere betalinger
-          </Anchor>
-        }
         confirmedIds={confirmedIds}
         onConfirm={noop}
       />
@@ -1192,9 +1234,7 @@ export default function PaymentsOverview() {
         onChange={({ filters }) => forfallDelay.onFilters(filters, () => {
           const amount = filters[AMOUNT_FILTER_KEY]?.value;
           setAmountRange(isAmountRange(amount) ? amount : {});
-          setStatuses(
-            PAYMENT_STATUSES.filter((s) => `${STATUS_FILTER_KEY}/${s}` in filters),
-          );
+          setRecipients(selectedNames(filters, RECIPIENT_FILTER_KEY));
           const from = filters[RECEIVED_FROM_FILTER_KEY]?.value;
           setReceivedFrom(typeof from === "string" ? from : null);
           // Bare når typen bor i panelet; ellers styres den av ToggleButtons.
@@ -1337,16 +1377,10 @@ export default function PaymentsOverview() {
               pendingValue={forfallDelay.pendingIn(TYPE_FILTER_KEY)}
             />
           )}
-          <DelayedSelection
-            label="Status"
-            filterKey={STATUS_FILTER_KEY}
-            defaultOpen
-            pendingValue={forfallDelay.pendingIn(STATUS_FILTER_KEY)}
-            data={[
-              { value: "ubekreftet", label: "eFaktura til godkjenning" },
-              { value: "aktiv", label: "Aktive betalinger" },
-              { value: "stoppet", label: "Stoppede betalinger" },
-            ]}
+          <MultiNameSelectFilter
+            filterKey={RECIPIENT_FILTER_KEY}
+            label={RECIPIENT_FILTER_LABEL}
+            options={forfallRecipientOptions}
           />
           {showOnBehalfOf && (
             <NameSelectFilter
@@ -1367,7 +1401,7 @@ export default function PaymentsOverview() {
             høydeanimasjon på 0 px som likevel får boksens 16 px gap. */}
         {(amountRange.min !== undefined ||
           amountRange.max !== undefined ||
-          statuses.length > 0 ||
+          recipients.length > 0 ||
           activeReceivedFrom !== null ||
           (!showTypeFilter && paymentTypes.length > 0)) && (
           <Filter.ActiveFilters />
@@ -1397,11 +1431,7 @@ export default function PaymentsOverview() {
         onChange={({ filters }) => completedDelay.onFilters(filters, () => {
           const amount = filters[AMOUNT_FILTER_KEY]?.value;
           setCompletedAmountRange(isAmountRange(amount) ? amount : {});
-          setCompletedRecipients(
-            Object.keys(filters)
-              .filter((k) => k.startsWith(`${RECIPIENT_FILTER_KEY}/`))
-              .map((k) => k.slice(RECIPIENT_FILTER_KEY.length + 1)),
-          );
+          setCompletedRecipients(selectedNames(filters, RECIPIENT_FILTER_KEY));
           setCompletedTypes(
             PAYMENT_TYPE_OPTIONS.map((o) => o.value).filter(
               (v) => `${TYPE_FILTER_KEY}/${v}` in filters,
@@ -1409,75 +1439,68 @@ export default function PaymentsOverview() {
           );
         })}
       >
-      {/* Én rad i stedet for FilterBox-gridet: Belastningskonto og Mottaker
-          deler bredden likt, knappene står til høyre. Ingen saldo i
-          kontovelgeren her. */}
+      {/* Ingen saldo i kontovelgeren her: den er ikke relevant for utførte. */}
       <FilterBox
-        layout="row"
         fields={[
-          <div key="felt" className="po-completed-fields">
-            <div
-              className={completedAccount.pending ? "po-account-picker po-account-picker--pending" : "po-account-picker"}
-            >
-              <Autocomplete
-                label="Belastningskonto"
-                size="medium"
-                data={accountOptionsWithoutBalance}
-                placeholder="Alle"
-                stretch
-                showSubmitButton
-                submitButtonTitle=""
-                onChange={({ data }) => {
-                  const key =
-                    data && typeof data === "object" && "selectedKey" in data
-                      ? String(data.selectedKey)
-                      : null;
-                  completedAccount.set(key === null || key === ALL_ACCOUNTS ? null : (key as AccountKey));
-                }}
-              />
-              {completedAccount.pending && <ProgressIndicator size="small" title="Laster" />}
-            </div>
-            <MultiNameSelectField
-              filterKey={RECIPIENT_FILTER_KEY}
-              label={RECIPIENT_FILTER_LABEL}
-              options={completedRecipientOptions}
-            />
-          </div>,
-          // Datoen ligger bak en knapp til venstre for filterknappen.
-          <div key="knapper" className="po-filter-buttons">
-            <DatePicker
-              label="Belastningsdato"
-              labelSrOnly
-              // size="default": DatePicker sender sin size="medium" videre til
-              // knappen, og en tertiær medium-knapp er 32 px. Standard er 40 px,
-              // som filterknappen og feltene — da står knappene likt på begge tabbene.
-              triggerProps={{ variant: "tertiary", text: "Dato", iconPosition: "left", size: "default" }}
-              range
+          // Spinneren ligger oppå feltet så lenge kontovalget venter på
+          // «Response delay» (se CSS).
+          <div
+            key="konto"
+            className={completedAccount.pending ? "po-account-picker po-account-picker--pending" : "po-account-picker"}
+          >
+            <Autocomplete
+              label="Belastningskonto"
               size="medium"
-              startDate={completedStartDate}
-              endDate={completedEndDate}
-              minDate={isoLocalDate(oneYearAgo)}
-              maxDate={isoLocalDate(today)}
-              submitButtonText="OK"
-              showResetButton
-              resetButtonText="Nullstill"
-              onReset={() => {
-                setCompletedStartDate("");
-                setCompletedEndDate("");
-                setCompletedPendingShortcut(null);
-                completedDates.setNow({ start: "", end: "" });
+              data={accountOptionsWithoutBalance}
+              placeholder="Alle"
+              stretch
+              showSubmitButton
+              submitButtonTitle=""
+              onChange={({ data }) => {
+                const key =
+                  data && typeof data === "object" && "selectedKey" in data
+                    ? String(data.selectedKey)
+                    : null;
+                completedAccount.set(key === null || key === ALL_ACCOUNTS ? null : (key as AccountKey));
               }}
-              onChange={({ startDate: s, endDate: e }) => {
-                if (s) setCompletedStartDate(s);
-                if (e) setCompletedEndDate(e);
-                const next = { start: s || completedStartDate, end: e || completedEndDate };
-                const i = shortcutIndex(completedShortcuts, next);
-                setCompletedPendingShortcut(i);
-                if (i === null) completedDates.setNow(next);
-                else completedDates.set(next);
-              }}
-              shortcuts={withPendingShortcut(completedShortcuts, completedDates.pending ? completedPendingShortcut : null)}
             />
+            {completedAccount.pending && <ProgressIndicator size="small" title="Laster" />}
+          </div>,
+          // Samme oppbygning som «Forfallsdato» på «Til forfall».
+          <div key="dato" className="po-date-filter">
+          <DatePicker
+            label="Belastningsdato"
+            range
+            showInput
+            size="medium"
+            startDate={completedStartDate}
+            endDate={completedEndDate}
+            minDate={isoLocalDate(oneYearAgo)}
+            maxDate={isoLocalDate(today)}
+            stretch
+            submitButtonText="OK"
+            showResetButton
+            resetButtonText="Nullstill"
+            onReset={() => {
+              // Tilbake til standardperioden, ikke tomt: hele året skal
+              // man velge selv.
+              const range = last30Days();
+              setCompletedStartDate(range.start);
+              setCompletedEndDate(range.end);
+              setCompletedPendingShortcut(null);
+              completedDates.setNow(range);
+            }}
+            onChange={({ startDate: s, endDate: e }) => {
+              if (s) setCompletedStartDate(s);
+              if (e) setCompletedEndDate(e);
+              const next = { start: s || completedStartDate, end: e || completedEndDate };
+              const i = shortcutIndex(completedShortcuts, next);
+              setCompletedPendingShortcut(i);
+              if (i === null) completedDates.setNow(next);
+              else completedDates.set(next);
+            }}
+            shortcuts={withPendingShortcut(completedShortcuts, completedDates.pending ? completedPendingShortcut : null)}
+          />
             <Filter.PanelButton />
           </div>,
         ]}
@@ -1489,6 +1512,11 @@ export default function PaymentsOverview() {
             defaultOpen
             data={PAYMENT_TYPE_OPTIONS}
             pendingValue={completedDelay.pendingIn(TYPE_FILTER_KEY)}
+          />
+          <MultiNameSelectFilter
+            filterKey={RECIPIENT_FILTER_KEY}
+            label={RECIPIENT_FILTER_LABEL}
+            options={completedRecipientOptions}
           />
           <AmountRangeFilter pending={completedDelay.isPending(AMOUNT_FILTER_KEY)} />
         </Filter.Panel>
