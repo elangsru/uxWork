@@ -58,7 +58,7 @@ const groups: { title: string; projects: Project[] }[] = [
     ],
   },
   {
-    title: "Account/Card",
+    title: "Account/Cards/Payments",
     projects: [
       {
         label: "Transaction details",
