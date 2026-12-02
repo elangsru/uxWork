@@ -14,7 +14,7 @@ import { refresh, stop, trash } from "@dnb/eufemia/icons";
  * Ingen av knappene lagrer, stopper eller sletter ennå. Lagre viser spinner
  * like lenge som «Response delay» i Tools-menyen (som «Godkjenn») og kaller så onSave (eller onClose
  * uten den) — siden lukker modalen og viser «Endringen er lagret» i raden; Slett lukker
- * med en gang; Stopp veksler bare til «Gjenopprett» og tilbake, slik at modalen blir
+ * med en gang; Stopp veksler (etter samme «Response delay») bare til «Gjenopprett» og tilbake, slik at modalen blir
  * stående og brukeren ser at betalingen er stoppet. Tilstanden eies av
  * skjemaet, som også viser varselet under mottakeren.
  */
@@ -38,16 +38,34 @@ export default function EditPaymentActions({
   locked?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
+  // Stopp/Gjenopprett venter like lenge som Lagre før tilstanden veksler.
+  const [toggling, setToggling] = useState(false);
+  const busy = saving || toggling;
 
-  // Modalen kan lukkes (Lukk, Escape) mens Lagre venter. Uten opprydding ville
-  // timeren kalt onClose på et skjema som allerede er borte.
+  // Modalen kan lukkes (Lukk, Escape) mens Lagre eller Stopp venter. Uten
+  // opprydding ville timeren kalt videre på et skjema som allerede er borte.
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toggleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
       if (saveTimer.current !== null) clearTimeout(saveTimer.current);
+      if (toggleTimer.current !== null) clearTimeout(toggleTimer.current);
     },
     [],
   );
+
+  const toggleStop = () => {
+    if (saveDelayMs <= 0) {
+      onToggleStop();
+      return;
+    }
+    setToggling(true);
+    toggleTimer.current = setTimeout(() => {
+      toggleTimer.current = null;
+      setToggling(false);
+      onToggleStop();
+    }, saveDelayMs);
+  };
 
   const save = () => {
     const done = onSave ?? onClose;
@@ -70,23 +88,27 @@ export default function EditPaymentActions({
       <Flex.Horizontal align="center">
         {/* Samme oppsett som «Godkjenn» i TransactionRow: deaktivert mens
             SubmitIndicator går, så den ikke kan trykkes to ganger. */}
-        <Button variant="primary" disabled={saving} onClick={save}>
+        <Button variant="primary" disabled={busy} onClick={save}>
           Lagre
           <SubmitIndicator state={saving ? "pending" : "complete"} />
         </Button>
+        {/* Spinner like lenge som «Response delay», som på Lagre. Teksten står
+            som barn (ikke `text`) så SubmitIndicator havner etter den. */}
         <Button
           variant="tertiary"
-          text={stopped ? "Gjenopprett" : "Stopp"}
           icon={stopped ? refresh : stop}
           iconPosition="left"
-          disabled={locked}
+          disabled={locked || busy}
           // Bare på Stopp — Gjenopprett har ikke fått noen tekst ennå. Ingen
           // tooltip på deaktivert knapp, den kan ikke få hover eller fokus.
-          tooltip={stopped || locked ? undefined : "Stopper betalingen til du gjenopptar"}
-          onClick={onToggleStop}
+          tooltip={stopped || locked || busy ? undefined : "Stopper betalingen til du gjenopptar"}
+          onClick={toggleStop}
           // marginLeft: auto skyver Stopp og Slett sammen helt til høyre.
           style={{ marginLeft: "auto" }}
-        />
+        >
+          {stopped ? "Gjenopprett" : "Stopp"}
+          <SubmitIndicator state={toggling ? "pending" : "complete"} />
+        </Button>
         {/* status="error" er Eufemias destruktive variant av tertiærknappen. */}
         <Button
           variant="tertiary"
@@ -94,8 +116,8 @@ export default function EditPaymentActions({
           text="Slett"
           icon={trash}
           iconPosition="left"
-          disabled={locked}
-          tooltip={locked ? undefined : "Sletter betalingen permanent"}
+          disabled={locked || busy}
+          tooltip={locked || busy ? undefined : "Sletter betalingen permanent"}
           onClick={onClose}
         />
       </Flex.Horizontal>

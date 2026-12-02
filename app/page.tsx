@@ -50,6 +50,7 @@ const groups: { title: string; projects: Project[] }[] = [
       {
         label: "Standing orders",
         href: "/standingOrders",
+        jiraUrl: "https://dnb-asa.atlassian.net/jira/browse/RCP-3682",
         confluence: [{ label: "Requirements", url: "https://dnb-asa.atlassian.net/wiki/spaces/PMDT/pages/2660106241/Standing+Order+-+Web+Modernisation+plan" }],
       },
     ],
