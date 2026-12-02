@@ -80,7 +80,7 @@ export default function Transfer() {
 
   return (
     <Theme colorScheme="light">
-      {/* Toppfelt med brødsmulesti, samme oppsett som på domesticPayment */}
+      {/* Toppfelt med brødsmulesti, samme oppsett og sti som på domesticPayment */}
       <div style={{
         background: "var(--token-color-background-page-background, var(--token-color-background-neutral))",
         height: "80px",
@@ -104,6 +104,7 @@ export default function Transfer() {
             navText="Sidehierarki"
             data={[
               { text: "Hjem", href: "/" },
+              { text: "Betalingsoversikt", href: "/paymentsOverview" },
               { text: "Overføring" },
             ]}
           />
