@@ -2,31 +2,58 @@
 
 import Theme from "@dnb/eufemia/shared/Theme";
 import { Avatar, Breadcrumb, Button } from "@dnb/eufemia/components";
+import Table, { Td, Th, Tr } from "@dnb/eufemia/components/Table";
 import { H1, H2, P } from "@dnb/eufemia/elements";
 import { chevron_right, launch } from "@dnb/eufemia/icons";
 
-const groups = [
+type Project = {
+  label: string;
+  href: string;
+  jiraUrl?: string;
+  confluenceUrl?: string;
+  /** Lenketekst for Confluence. Uten den vises siste ledd i URL-en. */
+  confluenceLabel?: string;
+};
+
+/** Siste ledd i URL-en, f.eks. «MINBANK-48056» fra en Jira-lenke. */
+const lastSegment = (url: string) => url.replace(/\/+$/, "").split("/").pop() ?? url;
+
+const groups: { title: string; projects: Project[] }[] = [
   {
     title: "Payments",
     projects: [
       {
         label: "Transfers",
         href: "/transfer",
+        confluenceUrl: "https://dnb-asa.atlassian.net/wiki/spaces/PMDT/pages/127445268/Create+transfer",
+        confluenceLabel: "Requirements",
       },
       {
         label: "Domestic payments",
         href: "/domesticPayment",
         jiraUrl: "https://dnb-asa.atlassian.net/browse/MINBANK-48056",
+        confluenceUrl: "https://dnb-asa.atlassian.net/wiki/spaces/PMDT/pages/127441051/Create+domestic+payment",
+        confluenceLabel: "Requirements",
       },
       {
         label: "International payments",
         href: "/internationalPayment",
         jiraUrl: "https://dnb-asa.atlassian.net/browse/MINBANK-48322",
+        confluenceUrl: "https://dnb-asa.atlassian.net/wiki/spaces/PMDT/pages/127450431/Create+international+payment",
+        confluenceLabel: "Requirements",
       },
       {
         label: "Pending payments overview",
         href: "/paymentsOverview",
         jiraUrl: "https://dnb-asa.atlassian.net/browse/RCP-5048",
+        confluenceUrl: "https://dnb-asa.atlassian.net/wiki/spaces/PMDT/pages/127447407/List+payments",
+        confluenceLabel: "Requirements",
+      },
+      {
+        label: "Payment agreements",
+        href: "/standingOrders",
+        confluenceUrl: "https://dnb-asa.atlassian.net/wiki/spaces/PMDT/pages/127487305/Payment+agreements",
+        confluenceLabel: "Requirements",
       },
     ],
   },
@@ -119,37 +146,74 @@ export default function Home() {
               by Espen Langsrud
             </P>
           </div>
-          {groups.map((g) => [
-            <H2 key={g.title} size="large">
-              {g.title}
-            </H2>,
-            ...g.projects.map((p) => (
-              <div
-                key={p.href}
-                style={{ display: "flex", gap: "16px", alignItems: "center" }}
-              >
-                <Button
-                  variant="secondary"
-                  text={p.label}
-                  icon={chevron_right}
-                  iconPosition="right"
-                  href={p.href}
-                />
-                {p.jiraUrl && (
-                  <Button
-                    variant="tertiary"
-                    text={p.jiraUrl}
-                    icon={launch}
-                    iconPosition="right"
-                    iconSize="medium"
-                    href={p.jiraUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                )}
-              </div>
-            )),
-          ])}
+          {/* Én tabell per hovedoverskrift. Prototype-knappen i første kolonne,
+              Confluence og Jira som lenker med bare siste ledd i URL-en. */}
+          {groups.map((g) => (
+            <section key={g.title} style={{ width: "100%" }}>
+              <H2 size="large" bottom="small">
+                {g.title}
+              </H2>
+              <Table.ScrollView>
+                <Table outline>
+                  <caption className="dnb-sr-only">{g.title}</caption>
+                  {/* Faste kolonnebredder, så kolonnene står likt i alle tabellene. */}
+                  <colgroup>
+                    <col style={{ width: "50%" }} />
+                    <col style={{ width: "22%" }} />
+                    <col style={{ width: "28%" }} />
+                  </colgroup>
+                  <thead>
+                    <Tr>
+                      <Th>Prototype</Th>
+                      <Th>Confluence</Th>
+                      <Th>Jira</Th>
+                    </Tr>
+                  </thead>
+                  <tbody>
+                    {g.projects.map((p) => (
+                      <Tr key={p.href}>
+                        <Td>
+                          <Button
+                            variant="tertiary"
+                            text={p.label}
+                            icon={chevron_right}
+                            iconPosition="right"
+                            href={p.href}
+                          />
+                        </Td>
+                        <Td>
+                          {p.confluenceUrl && (
+                            <Button
+                              variant="tertiary"
+                              text={p.confluenceLabel ?? lastSegment(p.confluenceUrl)}
+                              icon={launch}
+                              iconPosition="right"
+                              href={p.confluenceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            />
+                          )}
+                        </Td>
+                        <Td>
+                          {p.jiraUrl && (
+                            <Button
+                              variant="tertiary"
+                              text={lastSegment(p.jiraUrl)}
+                              icon={launch}
+                              iconPosition="right"
+                              href={p.jiraUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            />
+                          )}
+                        </Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </Table.ScrollView>
+            </section>
+          ))}
         </main>
       </div>
     </Theme>
