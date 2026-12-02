@@ -10,6 +10,10 @@ const groups = [
     title: "Payments",
     projects: [
       {
+        label: "Transfers",
+        href: "/transfer",
+      },
+      {
         label: "Domestic payments",
         href: "/domesticPayment",
         jiraUrl: "https://dnb-asa.atlassian.net/browse/MINBANK-48056",

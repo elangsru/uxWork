@@ -2,11 +2,13 @@
 
 import { useState, useEffect, type CSSProperties } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
-import { Button, StepIndicator, Autocomplete, Icon, Avatar, Badge, Checkbox, CountryFlag, Input, InputMasked, Textarea, Switch, DatePicker, Anchor, List, FormLabel, FormStatus, Radio, Dropdown, Dialog, Skeleton, Tabs, Tooltip, Breadcrumb } from "@dnb/eufemia/components";
+import { Button, StepIndicator, Autocomplete, Icon, Avatar, Badge, CountryFlag, Input, InputMasked, Textarea, Switch, DatePicker, Anchor, List, FormLabel, FormStatus, Radio, Dropdown, Dialog, Skeleton, Tabs, Tooltip, Breadcrumb } from "@dnb/eufemia/components";
 // HelpButtonInline eksporteres ikke fra pakkeroten i 11.13.0 — kun HelpButton
 // (som åpner en dialog). Den inline ekspanderbare varianten må dyp-importeres.
 import HelpButtonInline, { HelpButtonInlineContent } from "@dnb/eufemia/components/help-button/HelpButtonInline";
 import ReadOnlyField from "../shared/ReadOnlyField";
+import EditRecipientView from "./EditRecipientView";
+import RecipientAddressFields from "./RecipientAddressFields";
 import { H1, H3, P, Hr } from "@dnb/eufemia/elements";
 import {
   fromAccountList,
@@ -25,6 +27,14 @@ import {
   fmtAmount,
   currencies,
   recipientRowStyles,
+  type BankCountry,
+  countryList,
+  bankCountryList,
+  bankCountries,
+  recipientCountries,
+  accountNumberLengths,
+  accountNumberMaxLength,
+  recipientCardStyles,
 } from "./paymentData";
 import { chevron_down, chevron_up, chevron_right, chevron_left, add, globe_medium, filter, close, bank_medium, location_medium } from "@dnb/eufemia/icons";
 
@@ -289,43 +299,6 @@ function SummaryStep({
   );
 }
 
-type BankCountry = { code: string; name: string; iso: string; usesIban: boolean };
-
-// Felles landregister. Brukes i sin helhet som «Mottakers land», siden det
-// bare er et adressefelt.
-const countryList: BankCountry[] = [
-  { code: "AR", name: "Argentina", iso: "AR", usesIban: false },
-  { code: "AU", name: "Australia", iso: "AU", usesIban: false },
-  { code: "DK", name: "Danmark", iso: "DK", usesIban: true },
-  { code: "FR", name: "Frankrike", iso: "FR", usesIban: true },
-  { code: "ES", name: "Spania", iso: "ES", usesIban: true },
-  { code: "GB", name: "Storbritannia", iso: "GB", usesIban: true },
-  { code: "SE", name: "Sverige", iso: "SE", usesIban: true },
-  { code: "DE", name: "Tyskland", iso: "DE", usesIban: true },
-  { code: "AT", name: "Østerrike", iso: "AT", usesIban: true },
-  { code: "US", name: "USA", iso: "US", usesIban: false },
-];
-
-// «Bankens land» er foreløpig begrenset til disse to, siden kontonummer-
-// logikken (lengde, prefiks, bankoppslag) kun er satt opp for dem.
-const bankCountryCodes = new Set(["DK", "AR"]);
-const bankCountryList = countryList.filter((c) => bankCountryCodes.has(c.code));
-
-const toAutocompleteData = (list: BankCountry[]) =>
-  list.map((c) => ({
-    selectedKey: c.code,
-    selectedValue: c.name,
-    searchContent: [c.name, c.code],
-    content: (
-      <div style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%" }}>
-        <CountryFlag iso={c.iso} size="medium" />
-        <span>{c.name}</span>
-      </div>
-    ),
-  }));
-
-const bankCountries = toAutocompleteData(bankCountryList);
-const recipientCountries = toAutocompleteData(countryList);
 
 type BankDetails = { swift: string; name: string; address: string };
 
@@ -344,30 +317,6 @@ const accountNumberExamples: Record<string, string> = {
   AR: "2850 5909 4009 0418 1352 0199 1234 56",
 };
 
-// Antall tegn i kontonummeret per land, eksklusiv mellomrom. For IBAN-land
-// er dette IBAN-lengden (iban.com/structure), og den brukes da også som
-// kriterium for bankoppslaget. Argentina bruker CBU, ikke IBAN.
-const accountNumberLengths: Record<string, number> = {
-  AT: 20,
-  DK: 18,
-  ES: 24,
-  SE: 24,
-  DE: 22,
-  FR: 27,
-  GB: 22,
-  AR: 30,
-};
-
-// Hard grense på kontonummerfeltene: anbefalt lengde for landet, pluss
-// mellomrommene som alt står i verdien, siden maxLength teller dem — da blir
-// taket riktig antall sifre selv om verdien vises gruppert.
-// Å avvise i onChange virker IKKE: Eufemias Input har intern state, så uten at
-// verdien faktisk endrer seg kommer det ingen re-render som ruller tilbake det
-// brukeren skrev. undefined når landet mangler en anbefalt lengde.
-function accountNumberMaxLength(countryCode: string | undefined, value: string) {
-  const max = accountNumberLengths[countryCode ?? ""];
-  return max ? max + (value.match(/\s/g)?.length ?? 0) : undefined;
-}
 
 const bankByCountry: Record<string, BankDetails> = {
   DK: {
@@ -421,51 +370,6 @@ function resolveBank(accountNumber: string, country: BankCountry | null): BankDe
   return bankByCountry[country.code] ?? null;
 }
 
-// Delt av «Ny mottaker» og «Rediger mottaker», som bruker samme kortoppsett.
-// Mottakerraden under «Til konto». Eufemias ItemFooter rendrer alltid en Hr som
-// skillelinje, uten prop for å slå den av, så den skjules her. Footerens
-// margin-top nulles samtidig: den var ment å ligge under separatoren, og uten
-// den ble navn→varsel 32px (margin 16 + padding 16). Nå blir det 16px, altså
-// ett --list-item-padding, likt avstanden inn fra kortets øvrige kanter.
-
-const recipientCardStyles = `
-  .ip-recipient-cards .dnb-list__container {
-    padding-right: 0;
-  }
-  .ip-recipient-cards .dnb-list__item::after {
-    border-color: var(--ip-card-stroke);
-  }
-  .ip-recipient-cards .dnb-list__item .dnb-list__item__icon .dnb-icon {
-    color: var(--token-color-icon-action);
-  }
-  .ip-recipient-cards .dnb-list__item__accordion__header.dnb-list__item__accordion__header .dnb-icon {
-    color: var(--token-color-icon-action);
-  }
-  .ip-recipient-cards .dnb-list__item__accordion--open {
-    --item-background-color: var(--token-color-background-neutral-subtle);
-  }
-  .ip-recipient-cards .dnb-list__item__accordion__content {
-    background-color: var(--token-color-background-neutral);
-  }
-  .ip-recipient-cards .ip-row-divider {
-    margin: 0 -1rem;
-    width: auto;
-  }
-  .ip-recipient-cards .dnb-list__item__accordion__header.dnb-list__item__accordion__header .dnb-list__item__chevron.dnb-list__item__chevron {
-    place-self: center;
-    display: flex;
-  }
-  .ip-recipient-cards .dnb-list__item__accordion__header.dnb-list__item__accordion__header .dnb-list__item__icon.dnb-list__item__icon {
-    place-self: center;
-  }
-  .ip-recipient-cards .dnb-list__item__accordion__header.dnb-list__item__accordion__header .dnb-list__item__title.dnb-list__item__title {
-    align-self: center;
-  }
-  .ip-recipient-cards .dnb-list__item__accordion__header.dnb-list__item__accordion__header .dnb-list__item__end.dnb-list__item__end {
-    align-self: center;
-  }
-`;
-
 export default function InternationalPayment() {
   const [selectedBankCountry, setSelectedBankCountry] = useState<BankCountry | null>(null);
   const [accountNumber, setAccountNumber] = useState("");
@@ -509,19 +413,9 @@ export default function InternationalPayment() {
   // tekstlinjer med skeleton (som før), på = disabled inputfelt med samme data.
   // Persisteres ikke, likt recipientLayout som den hører sammen med.
   const [editableFields, setEditableFields] = useState(false);
-  // Egen state for IBAN i rediger-dialogen. Kan ikke gjenbruke `accountNumber`,
-  // som deles med «Ny mottaker» — da ville verdien lekket mellom flytene.
-  // Fylles i openEditRecipient.
-  const [editIban, setEditIban] = useState("");
-  // SWIFT/BIC i rediger-dialogen. Egen state av samme grunn som editIban.
-  // Redigerbar kun for ikke-IBAN-land, der brukeren må oppgi den selv.
-  const [editSwift, setEditSwift] = useState("");
   // Viser adressefeilen på «Til konto» for den valgte mottakeren, uansett hvem.
   // Tidligere var den bundet til én bestemt mottaker i lista.
   const [addressWarning, setAddressWarning] = useState(false);
-  // Brukerens egen bekreftelse av mottakerinfoen i rediger-dialogen. Egen state,
-  // ikke gjenbruk av addressWarning — den er konfigurasjonsstyrt, ikke en handling.
-  const [recipientConfirmed, setRecipientConfirmed] = useState(false);
   const [costOption, setCostOption] = useState("delt");
   const [agreedRate, setAgreedRate] = useState("");
   const [reference, setReference] = useState("");
@@ -617,17 +511,6 @@ export default function InternationalPayment() {
   // Adressefeilen styres av «Address warning» i konfigmenyen og gjelder da
   // uansett hvilken mottaker som er valgt — ikke lenger bundet til én bestemt.
   const isErrorRecipient = addressWarning && !!selectedRecipient;
-
-  // Om mottakerens bank bruker IBAN. Ikke-IBAN-land (Argentina) krever at
-  // brukeren oppgir både kontonummer (BBAN) og SWIFT/BIC selv — samme prinsipp
-  // som «Ny mottaker». Slås opp på mottakerens land; i demodataene er mottakerens
-  // og bankens land det samme.
-  const recipientUsesIban =
-    countryList.find((c) => c.code === selectedRecipient?.iso)?.usesIban ?? true;
-
-  // Sted/by er påkrevd i «Rediger mottaker». editOpen-gaten hindrer at et
-  // tomt felt gir feil i «Ny mottaker», der brukeren ikke har rukket noe ennå.
-  const cityError = editOpen && !city.trim() ? "Dette feltet må fylles ut." : undefined;
 
   // Vises via Autocompletens status-prop, altså mellom feltet og navnet.
   // Kun påkrevd-valideringen ligger på feltet. Adressevarselet vises i
@@ -744,24 +627,10 @@ export default function InternationalPayment() {
     applyBankLookup("", country);
   }
 
-  // «Endre» i popoveren åpner samme kortoppsett som «Ny mottaker», men med
-  // bankinfo som read-only og mottakerfeltene forhåndsutfylt.
+  // Mottakerraden åpner «Rediger mottaker» (EditRecipientView), som fyller
+  // feltene fra mottakeren selv hver gang den monteres.
   function openEditRecipient() {
-    if (!selectedRecipient) return;
-    setRecipientName(selectedRecipient.name);
-    setEditIban(selectedRecipient.iban);
-    setEditSwift(selectedRecipient.swift);
-    setRecipientCountry(countryList.find((c) => c.code === selectedRecipient.iso) ?? null);
-    setAddressLine1(selectedRecipient.addressLine1);
-    setAddressLine2("");
-    setPostalCode(selectedRecipient.postalCode);
-    // Sted/by lates stå tom når adressefeilen er slått på, slik at
-    // påkrevd-valideringen slår inn med en gang dialogen åpnes.
-    setCity(addressWarning ? "" : selectedRecipient.city);
-    // Bekreftelsen gjelder én redigering; ny åpning krever ny avkrysning.
-    setRecipientConfirmed(false);
-    setEditOpen(true);
-    showBankSkeleton();
+    if (selectedRecipient) setEditOpen(true);
   }
 
   if (!hydrated) {
@@ -997,27 +866,6 @@ export default function InternationalPayment() {
       Lagre og fortsett
     </Button>
   );
-  // I «Rediger mottaker» står knappen etter List.Container-kort, som har
-  // 32 px gap + 16 px margin-top seg imellom. top="small" gir knappen samme
-  // 48 px; top="large" ga 64.
-  // Med adressefeilen må mottakerinfoen bekreftes før den kan lagres.
-  const editSaveButton = (
-    <Button
-      variant="primary"
-      top="small"
-      style={{ alignSelf: "flex-start" }}
-      disabled={addressWarning && !recipientConfirmed}
-    >
-      Lagre og fortsett
-    </Button>
-  );
-
-  const optionalSuffix = (
-    <span style={{ fontWeight: 400, marginLeft: "0.5rem", color: "var(--token-color-text-neutral-alternative)" }}>
-      Valgfritt felt
-    </span>
-  );
-
   const bankFieldsCard = (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-medium)", width: "100%" }}>
       <Autocomplete
@@ -1103,185 +951,22 @@ export default function InternationalPayment() {
     </div>
   );
 
+  // Kortet «Mottakers adresse» i «Ny mottaker». Samme felt som «Rediger
+  // mottaker» (EditRecipientView), men verdiene eies av siden.
   const recipientFieldsCard = (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-medium)", width: "100%" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-        <Input
-          label="Navn/firma"
-          size="medium"
-          stretch
-          placeholder="Navn eller firmanavn på mottaker"
-          value={recipientName}
-          maxLength={recipientNameMaxLength}
-          onChange={({ value }) => setRecipientName(value)}
-        />
-        <P size="small" style={{ color: "var(--token-color-text-neutral-alternative)" }}>
-          {recipientNameMaxLength - recipientName.length} av {recipientNameMaxLength} tegn gjenstår.
-        </P>
-      </div>
-      <Autocomplete
-        label="Mottakers land"
-        size="medium"
-        data={recipientCountries}
-        placeholder="Velg land"
-        stretch
-        showSubmitButton
-        icon={recipientCountry ? <CountryFlag iso={recipientCountry.iso} size="small" /> : undefined}
-        value={recipientCountry?.code ?? undefined}
-        onChange={({ selectedItem }) => {
-          if (typeof selectedItem === "number" && recipientCountries[selectedItem]) {
-            const code = String(recipientCountries[selectedItem].selectedKey);
-            setRecipientCountry(countryList.find((x) => x.code === code) ?? null);
-          } else {
-            setRecipientCountry(null);
-          }
-        }}
-      />
-      <Input
-        label={<>Adresselinje 1{optionalSuffix}</>}
-        size="medium"
-        stretch
-        placeholder="F.eks. Storgata 10"
-        value={addressLine1}
-        onChange={({ value }) => setAddressLine1(value)}
-      />
-      <Input
-        label={<>Adresselinje 2{optionalSuffix}</>}
-        size="medium"
-        stretch
-        placeholder="F.eks. Bygning 1A"
-        value={addressLine2}
-        onChange={({ value }) => setAddressLine2(value)}
-      />
-      <div style={{ display: "flex", gap: "16px" }}>
-        <div style={{ flex: 1 }}>
-          <Input
-            label="Postnummer"
-            size="medium"
-            stretch
-            placeholder="F.eks. 1234"
-            value={postalCode}
-            onChange={({ value }) => setPostalCode(value)}
-          />
-        </div>
-        <div style={{ flex: 4 }}>
-          <Input
-            label="Sted/by"
-            size="medium"
-            stretch
-            placeholder="F.eks. Oslo"
-            status={cityError}
-            value={city}
-            onChange={({ value }) => setCity(value)}
-          />
-        </div>
-      </div>
-    </div>
+    <RecipientAddressFields
+      value={{ name: recipientName, country: recipientCountry, addressLine1, addressLine2, postalCode, city }}
+      onChange={(next) => {
+        setRecipientName(next.name);
+        setRecipientCountry(next.country);
+        setAddressLine1(next.addressLine1);
+        setAddressLine2(next.addressLine2);
+        setPostalCode(next.postalCode);
+        setCity(next.city);
+      }}
+    />
   );
 
-  // «Rediger mottaker»: bankinfo hentes fra mottakeren og er read-only,
-  // mottakerens adresse gjenbruker de redigerbare feltene fra «Ny mottaker».
-  const editRecipientContent = selectedRecipient && (
-    <div className="ip-recipient-cards" style={{ display: "flex", flexDirection: "column", gap: "32px" }}>
-      <style>{recipientCardStyles}</style>
-      <List.Container>
-        {/* Lukket for mottakeren med adressefeil, slik at oppmerksomheten
-            går til adressefeltene som må rettes. */}
-        <List.Item.Accordion
-          icon={bank_medium}
-          title="Mottakers bank"
-          open={!isErrorRecipient}
-        >
-          <List.Item.Accordion.Content>
-            <List.Cell.Start innerSpace>
-              {/* Styres av «Edit bank info» i konfigmenyen. Kontonummer-labelen
-                  følger om banken bruker IBAN, likt bankFields i «Ny mottaker».
-                  For ikke-IBAN-land (Argentina) må brukeren oppgi både kontonummer
-                  og SWIFT/BIC selv, så begge er redigerbare der. */}
-              {editableFields ? (
-                // Redigerbare felt for det brukeren må oppgi selv — resten forblir
-                // read-only tekstlinjer. Samme 16px + skillelinjer som av-varianten,
-                // så kortet leses som én helhet der radene bare bytter form.
-                <div style={{ display: "flex", flexDirection: "column", gap: "16px", width: "100%" }}>
-                  <Input
-                    label={recipientUsesIban ? "Kontonummer (IBAN)" : "Kontonummer"}
-                    size="medium"
-                    stretch
-                    maxLength={accountNumberMaxLength(selectedRecipient.iso, editIban)}
-                    value={editIban}
-                    onChange={({ value }) => setEditIban(value)}
-                  />
-                  {rowDivider}
-                  {recipientUsesIban ? (
-                    readOnlyField("SWIFT/BIC-kode", [editSwift])
-                  ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                      <Input
-                        label="SWIFT/BIC"
-                        size="medium"
-                        stretch
-                        maxLength={swiftBicLength}
-                        value={editSwift}
-                        onChange={({ value }) => setEditSwift(value)}
-                      />
-                      <P size="small" style={{ color: "var(--token-color-text-neutral-alternative)" }}>
-                        {Math.max(swiftBicLength - editSwift.replace(/\s/g, "").length, 0)} av{" "}
-                        {swiftBicLength} tegn gjenstår.
-                      </P>
-                    </div>
-                  )}
-                  {rowDivider}
-                  {readOnlyField("Bankens navn", [selectedRecipient.bankName])}
-                  {rowDivider}
-                  {readOnlyField("Bankens adresse", selectedRecipient.bankAddress)}
-                </div>
-              ) : (
-                // Read-only tekstlinjer med skeleton og skillelinjer kant til kant,
-                // slik løsningen var før inputfeltene kom.
-                <div style={{ display: "flex", flexDirection: "column", gap: "16px", width: "100%" }}>
-                  {readOnlyField(
-                    recipientUsesIban ? "Kontonummer (IBAN)" : "Kontonummer",
-                    [editIban]
-                  )}
-                  {rowDivider}
-                  {readOnlyField("SWIFT/BIC-kode", [editSwift])}
-                  {rowDivider}
-                  {readOnlyField("Bankens navn", [selectedRecipient.bankName])}
-                  {rowDivider}
-                  {readOnlyField("Bankens adresse", selectedRecipient.bankAddress)}
-                </div>
-              )}
-            </List.Cell.Start>
-          </List.Item.Accordion.Content>
-        </List.Item.Accordion>
-      </List.Container>
-      <List.Container>
-        <List.Item.Accordion icon={location_medium} title="Mottakers adresse" open>
-          <List.Item.Accordion.Content>
-            <List.Cell.Start innerSpace>{recipientFieldsCard}</List.Cell.Start>
-          </List.Item.Accordion.Content>
-        </List.Item.Accordion>
-      </List.Container>
-      {/* Bekreftelsen hører til adressefeilen og vises bare med den. */}
-      {addressWarning && (
-        <List.Container>
-          <List.Item.Basic>
-            {/* List.Cell.Start setter bare innerSpace left som default, og
-                recipientCardStyles nuller containerens padding-right — uten
-                right her ville teksten gått helt ut til kortkanten. */}
-            <List.Cell.Start innerSpace={{ left: "small", right: "small" }}>
-              <Checkbox
-                label="Jeg bekrefter at informasjonen er korrekt."
-                checked={recipientConfirmed}
-                onChange={({ checked }) => setRecipientConfirmed(checked)}
-              />
-            </List.Cell.Start>
-          </List.Item.Basic>
-        </List.Container>
-      )}
-      {editSaveButton}
-    </div>
-  );
 
   const recipientModalContent =
     recipientLayout === "current" ? (
@@ -1446,7 +1131,17 @@ export default function InternationalPayment() {
         >
           {/* Hero */}
           <div style={{ display: "flex", flexDirection: "column", gap: "32px" }}>
-            <H1 size="x-large">Betal utland</H1>
+            {/* Egen wrapper så ingressen ligger tett under tittelen, ikke 32px unna som stegindikatoren. */}
+            <div>
+              <H1 size="x-large" bottom="x-small">Betal utland</H1>
+              <P>
+                Foreta betaling til utlandet. Du har fortsatt tilgang til{" "}
+                <Anchor href="#" target="_blank" rel="noopener noreferrer" noLaunchIcon>
+                  gammel løsning
+                </Anchor>
+                .
+              </P>
+            </div>
             <div style={{ maxWidth: fullWidth ? "100%" : "488px", width: "100%" }}>
               <StepIndicator
                 mode="strict"
@@ -1825,17 +1520,18 @@ export default function InternationalPayment() {
       {/* Monteres først når den skal åpnes: Eufemias Modal åpner ikke på en
           false→true-overgang med mindre props-identiteten også endres, men
           åpner korrekt når den monteres med open={true}. */}
-      {editOpen && (
+      {editOpen && selectedRecipient && (
         <Dialog
           title="Rediger mottaker"
           open
           omitTriggerButton
-          onClose={() => {
-            setEditOpen(false);
-            resetRecipientForm();
-          }}
+          onClose={() => setEditOpen(false)}
         >
-          {editRecipientContent}
+          <EditRecipientView
+            recipient={selectedRecipient}
+            addressWarning={addressWarning}
+            editableFields={editableFields}
+          />
         </Dialog>
       )}
 

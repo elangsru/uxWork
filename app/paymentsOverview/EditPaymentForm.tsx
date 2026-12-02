@@ -17,6 +17,7 @@ import {
   type Currency,
   type Recipient,
 } from "../internationalPayment/paymentData";
+import EditRecipientView from "../internationalPayment/EditRecipientView";
 import type { Transaction } from "./data";
 import EditPaymentActions from "./EditPaymentActions";
 import { ConfigurableField, accountText, amountText, dateText, resolveFieldStatus, type FieldKey, type FieldStatusMap } from "./fieldStatus";
@@ -49,6 +50,7 @@ export default function EditPaymentForm({
   initiallyStopped = false,
   disabled = false,
   fieldStatus,
+  onTitleChange,
 }: {
   tx: Transaction;
   /** Kontonavnet fra betalingsoversikten, for å forhåndsvelge «Fra konto». */
@@ -66,6 +68,9 @@ export default function EditPaymentForm({
   /** Form state fra Tools-menyen. Satt: overstyrer `disabled` og regelen om
    *  at valuta krever mottaker. Utelatt: feltene følger dagens regler. */
   fieldStatus?: FieldStatusMap;
+  /** Modaltittelen eies av siden. Settes til «Rediger mottaker» når
+   *  mottakerdetaljene vises, og tilbake ved «Tilbake». */
+  onTitleChange?: (title: string) => void;
 }) {
   const parsed = parseAmountDisplay(tx.amountDisplay);
 
@@ -74,8 +79,12 @@ export default function EditPaymentForm({
     return i >= 0 ? String(i) : null;
   });
   // Mottakeren kan ikke byttes her — «Til konto» er tatt ut av modalen.
-  const selectedRecipient: Recipient | null =
+  const baseRecipient: Recipient | null =
     recipients.find((r) => normalizeName(r.name) === normalizeName(tx.recipient)) ?? null;
+  // Lagret fra «Rediger mottaker». Gjelder til modalen lukkes: skjemaet
+  // monteres på nytt for hver åpning, og demodataene endres ikke.
+  const [savedRecipient, setSavedRecipient] = useState<Recipient | null>(null);
+  const selectedRecipient = savedRecipient ?? baseRecipient;
   const [selectedCurrency, setSelectedCurrency] = useState<Currency | null>(
     () => currencyList.find((c) => c.code === parsed?.code) ?? null,
   );
@@ -83,6 +92,17 @@ export default function EditPaymentForm({
   const [message, setMessage] = useState("Rent of vacation home");
   const [paymentDate, setPaymentDate] = useState(tx.dateValue);
   const [stopped, setStopped] = useState(initiallyStopped);
+  // Mottakerdetaljene «pushes» i samme modal. Skjemaet blir stående montert
+  // (skjult), så endringer i feltene er der når man går tilbake.
+  const [showRecipient, setShowRecipient] = useState(false);
+  const openRecipient = () => {
+    setShowRecipient(true);
+    onTitleChange?.("Rediger mottaker");
+  };
+  const closeRecipient = () => {
+    setShowRecipient(false);
+    onTitleChange?.("Betaling til");
+  };
 
   const filteredCurrencies = selectedRecipient
     ? currencies.filter((c) => selectedRecipient.currencies.includes(String(c.selectedKey)))
@@ -104,7 +124,18 @@ export default function EditPaymentForm({
   })();
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "32px" }}>
+    <>
+    {showRecipient && selectedRecipient && (
+      <EditRecipientView
+        recipient={selectedRecipient}
+        onBack={closeRecipient}
+        onSave={(updated) => {
+          setSavedRecipient(updated);
+          closeRecipient();
+        }}
+      />
+    )}
+    <div style={{ display: showRecipient ? "none" : "flex", flexDirection: "column", gap: "32px" }}>
       {/* 488px er bredden på skjemaet i steg 1 på /internationalPayment. Knapperaden under
           ligger utenfor, så den kan gå over hele modalens bredde. */}
       <div style={{ display: "flex", flexDirection: "column", gap: "32px", maxWidth: "488px" }}>
@@ -113,11 +144,10 @@ export default function EditPaymentForm({
             <style>{recipientRowStyles}</style>
             {/* Avatar og flagg som mottakerraden på steg 1 (medium /
                 x-small). Øverst, rett under tittelen, så det er tydelig hvem betalingen
-                går til. Basic, ikke Action som på steg 1: «Rediger mottaker»
-                finnes ikke her, og en klikkbar rad uten handling ville vært
-                misvisende. */}
+                går til. Action som på steg 1: raden får chevron og åpner
+                «Rediger mottaker» med detaljene om mottakeren og banken. */}
             <List.Container>
-              <List.Item.Basic>
+              <List.Item.Action onClick={openRecipient}>
                 <List.Cell.Start>
                   <Badge
                     content={<CountryFlag iso={selectedRecipient.iso} size="x-small" />}
@@ -144,7 +174,7 @@ export default function EditPaymentForm({
                     <FormStatus state="warning" text="Betalingen er stoppet." stretch />
                   </List.Cell.Footer>
                 )}
-              </List.Item.Basic>
+              </List.Item.Action>
             </List.Container>
           </div>
         )}
@@ -299,5 +329,6 @@ export default function EditPaymentForm({
 
       <EditPaymentActions onClose={onClose} onSave={onSave} saveDelayMs={saveDelayMs} stopped={stopped} onToggleStop={() => setStopped(!stopped)} />
     </div>
+    </>
   );
 }

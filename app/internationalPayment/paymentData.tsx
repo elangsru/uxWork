@@ -31,6 +31,10 @@ export type Recipient = {
   addressLine1: string;
   postalCode: string;
   city: string;
+  // Satt når mottakeren er lagret fra «Rediger mottaker». Uten dem er
+  // adresselinje 2 tom og mottakers land det samme som `iso`.
+  addressLine2?: string;
+  addressCountry?: string;
 };
 
 export const recipients: Recipient[] = [
@@ -166,6 +170,115 @@ export const recipientRowStyles = `
     margin-top: 0;
   }
 `;
+
+export type BankCountry = { code: string; name: string; iso: string; usesIban: boolean };
+
+// Felles landregister. Brukes i sin helhet som «Mottakers land», siden det
+// bare er et adressefelt.
+export const countryList: BankCountry[] = [
+  { code: "AR", name: "Argentina", iso: "AR", usesIban: false },
+  { code: "AU", name: "Australia", iso: "AU", usesIban: false },
+  { code: "DK", name: "Danmark", iso: "DK", usesIban: true },
+  { code: "FR", name: "Frankrike", iso: "FR", usesIban: true },
+  { code: "ES", name: "Spania", iso: "ES", usesIban: true },
+  { code: "GB", name: "Storbritannia", iso: "GB", usesIban: true },
+  { code: "SE", name: "Sverige", iso: "SE", usesIban: true },
+  { code: "DE", name: "Tyskland", iso: "DE", usesIban: true },
+  { code: "AT", name: "Østerrike", iso: "AT", usesIban: true },
+  { code: "US", name: "USA", iso: "US", usesIban: false },
+];
+
+// «Bankens land» er foreløpig begrenset til disse to, siden kontonummer-
+// logikken (lengde, prefiks, bankoppslag) kun er satt opp for dem.
+const bankCountryCodes = new Set(["DK", "AR"]);
+export const bankCountryList = countryList.filter((c) => bankCountryCodes.has(c.code));
+
+export const toAutocompleteData = (list: BankCountry[]) =>
+  list.map((c) => ({
+    selectedKey: c.code,
+    selectedValue: c.name,
+    searchContent: [c.name, c.code],
+    content: (
+      <div style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%" }}>
+        <CountryFlag iso={c.iso} size="medium" />
+        <span>{c.name}</span>
+      </div>
+    ),
+  }));
+
+export const bankCountries = toAutocompleteData(bankCountryList);
+export const recipientCountries = toAutocompleteData(countryList);
+
+// Antall tegn i kontonummeret per land, eksklusiv mellomrom. For IBAN-land
+// er dette IBAN-lengden (iban.com/structure), og den brukes da også som
+// kriterium for bankoppslaget. Argentina bruker CBU, ikke IBAN.
+export const accountNumberLengths: Record<string, number> = {
+  AT: 20,
+  DK: 18,
+  ES: 24,
+  SE: 24,
+  DE: 22,
+  FR: 27,
+  GB: 22,
+  AR: 30,
+};
+
+// Hard grense på kontonummerfeltene: anbefalt lengde for landet, pluss
+// mellomrommene som alt står i verdien, siden maxLength teller dem — da blir
+// taket riktig antall sifre selv om verdien vises gruppert.
+// Å avvise i onChange virker IKKE: Eufemias Input har intern state, så uten at
+// verdien faktisk endrer seg kommer det ingen re-render som ruller tilbake det
+// brukeren skrev. undefined når landet mangler en anbefalt lengde.
+export function accountNumberMaxLength(countryCode: string | undefined, value: string) {
+  const max = accountNumberLengths[countryCode ?? ""];
+  return max ? max + (value.match(/\s/g)?.length ?? 0) : undefined;
+}
+
+// Delt av «Ny mottaker» og «Rediger mottaker», som bruker samme kortoppsett.
+// Mottakerraden under «Til konto». Eufemias ItemFooter rendrer alltid en Hr som
+// skillelinje, uten prop for å slå den av, så den skjules her. Footerens
+// margin-top nulles samtidig: den var ment å ligge under separatoren, og uten
+// den ble navn→varsel 32px (margin 16 + padding 16). Nå blir det 16px, altså
+// ett --list-item-padding, likt avstanden inn fra kortets øvrige kanter.
+
+export const recipientCardStyles = `
+  .ip-recipient-cards .dnb-list__container {
+    padding-right: 0;
+  }
+  .ip-recipient-cards .dnb-list__item::after {
+    border-color: var(--ip-card-stroke);
+  }
+  .ip-recipient-cards .dnb-list__item .dnb-list__item__icon .dnb-icon {
+    color: var(--token-color-icon-action);
+  }
+  .ip-recipient-cards .dnb-list__item__accordion__header.dnb-list__item__accordion__header .dnb-icon {
+    color: var(--token-color-icon-action);
+  }
+  .ip-recipient-cards .dnb-list__item__accordion--open {
+    --item-background-color: var(--token-color-background-neutral-subtle);
+  }
+  .ip-recipient-cards .dnb-list__item__accordion__content {
+    background-color: var(--token-color-background-neutral);
+  }
+  .ip-recipient-cards .ip-row-divider {
+    margin: 0 -1rem;
+    width: auto;
+  }
+  .ip-recipient-cards .dnb-list__item__accordion__header.dnb-list__item__accordion__header .dnb-list__item__chevron.dnb-list__item__chevron {
+    place-self: center;
+    display: flex;
+  }
+  .ip-recipient-cards .dnb-list__item__accordion__header.dnb-list__item__accordion__header .dnb-list__item__icon.dnb-list__item__icon {
+    place-self: center;
+  }
+  .ip-recipient-cards .dnb-list__item__accordion__header.dnb-list__item__accordion__header .dnb-list__item__title.dnb-list__item__title {
+    align-self: center;
+  }
+  .ip-recipient-cards .dnb-list__item__accordion__header.dnb-list__item__accordion__header .dnb-list__item__end.dnb-list__item__end {
+    align-self: center;
+  }
+`;
+
 
 // Hjelpetekstene bak «?»-knappene på steg 1.
 export const messageMaxLength = 140;

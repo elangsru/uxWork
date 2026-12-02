@@ -1,4 +1,6 @@
-import type { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
+
+export const metadata: Metadata = { title: "Growth hacking" };
 
 export const viewport: Viewport = {
   themeColor: "#f8f8f8",

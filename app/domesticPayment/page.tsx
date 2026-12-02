@@ -112,7 +112,17 @@ export default function DomesticPayment() {
             width: "100%",
           }}
         >
-          <H1 size="x-large">Betal</H1>
+          {/* Egen wrapper så ingressen ligger tett under tittelen, ikke 48px unna som resten av seksjonene. */}
+          <div>
+            <H1 size="x-large" bottom="x-small">Betal</H1>
+            <P>
+              Foreta betaling til mottakere i Norge. Du har fortsatt tilgang til{" "}
+              <Anchor href="#" target="_blank" rel="noopener noreferrer" noLaunchIcon>
+                gammel løsning
+              </Anchor>
+              .
+            </P>
+          </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "32px", maxWidth: "488px", width: "100%" }}>
             <div>

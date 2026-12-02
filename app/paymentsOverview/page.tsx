@@ -830,6 +830,24 @@ export default function PaymentsOverview() {
   // personene og fakturaene deres fjernes, og en henting som er på vei avbrytes.
   // Eierfilteret nullstilles begge veier — nedtrekket er ukontrollert og
   // remountes på svitsjen (se key), så filter og felt holdes like.
+  /** «Revert» i Configurations: alle valg i menyen tilbake til
+   *  startverdiene over. På vegne av slås av via toggleShowOnBehalfOf, så
+   *  pågående lasting avbrytes og eier-filteret tømmes. */
+  function resetConfig() {
+    setShowUnconfirmed(false);
+    if (showOnBehalfOf) toggleShowOnBehalfOf(false);
+    setShowCompleted(false);
+    setShowWarnings(false);
+    setShowFeedback(true);
+    setShowTypeFilter(false);
+    setShowSaldoSwitch(false);
+    setShowSaldo(false);
+    setDarkMode(false);
+    setFieldStatusEnabled(false);
+    setFieldStatus(DEFAULT_FIELD_STATUS);
+    setDelaySeconds("0");
+  }
+
   function toggleShowOnBehalfOf(on: boolean) {
     setShowOnBehalfOf(on);
     setEfakturaOwnerFilter(null);
@@ -1772,6 +1790,7 @@ export default function PaymentsOverview() {
         <ToolsPanel
           open={toolsOpen}
           onOpenChange={setToolsOpen}
+          onReset={resetConfig}
           toggles={[
             {
               label: "Show unconfirmed eInvoices",
@@ -1861,6 +1880,7 @@ export default function PaymentsOverview() {
                 fieldStatus={activeFieldStatus}
                 // Betalingen til José Martinez kan ikke endres: alle felt deaktivert.
                 disabled={editPayment.id === "jose-martinez"}
+                onTitleChange={setEditTitle}
               />
             ) : (
               <EditDomesticPaymentForm

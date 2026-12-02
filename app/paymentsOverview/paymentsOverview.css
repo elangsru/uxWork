@@ -624,6 +624,12 @@
   --dropdown-width: 10rem;
 }
 
+/* Revert står nederst, venstrejustert, ikke strukket over hele panelet. */
+.po-tools__reset {
+  align-self: flex-start;
+  margin-top: var(--spacing-x-small);
+}
+
 .po-tools__row p,
 .po-tools__title {
   margin: 0;
@@ -844,3 +850,9 @@
 .receipt-footer .dnb-form-status__text button.dnb-anchor {
   line-height: inherit;
 }
+
+/* «Rediger mottaker» (EditRecipientView) i betalingsmodalen bruker kortstilen
+   fra /internationalPayment, der kantfargen settes i sidens egen <style>.
+   Samme verdier her, ellers faller kanten tilbake til currentColor (svart). */
+.eufemia-theme { --ip-card-stroke: var(--token-color-stroke-neutral-subtle); }
+.eufemia-theme__color-scheme--dark { --ip-card-stroke: var(--token-color-stroke-neutral-alternative); }

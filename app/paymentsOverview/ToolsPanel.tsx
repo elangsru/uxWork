@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { Button, Dropdown, Switch } from "@dnb/eufemia/components";
 import { P } from "@dnb/eufemia/elements";
-import { close, filter } from "@dnb/eufemia/icons";
+import { close, filter, reset } from "@dnb/eufemia/icons";
 
 export type ToolsToggle = {
   label: string;
@@ -42,6 +42,7 @@ export default function ToolsPanel({
   toggles,
   groups = [],
   selects = [],
+  onReset,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -50,6 +51,8 @@ export default function ToolsPanel({
   groups?: ToolsGroup[];
   /** Vises etter bryterne. */
   selects?: ToolsSelect[];
+  /** Setter alle valgene tilbake til standard. Knappen vises nederst når satt. */
+  onReset?: () => void;
 }) {
   // Escape lukker. setState skjer i en event-callback, ikke synkront i
   // effect-kroppen, som er nettopp mønsteret react-hooks/set-state-in-effect
@@ -134,6 +137,17 @@ export default function ToolsPanel({
           ))}
 
           {selects.map((s) => selectRow(s))}
+
+          {onReset && (
+            <Button
+              variant="tertiary"
+              icon={reset}
+              iconPosition="left"
+              text="Revert"
+              className="po-tools__reset"
+              onClick={onReset}
+            />
+          )}
         </div>
       )}
     </>
