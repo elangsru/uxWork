@@ -398,6 +398,11 @@ export default function InternationalPayment() {
   const currencyHelpId = `${currencyFieldId}-help`;
   const fromAccountFieldId = "international-payment-from-account";
   const fromAccountHelpId = `${fromAccountFieldId}-help`;
+  const paymentDateFieldId = "international-payment-date";
+  const paymentDateHelpId = `${paymentDateFieldId}-help`;
+  const paymentDateHelp = {
+    content: "Dersom valgte betalingsdato er helg eller helligdag blir den gjennomført neste virkedag.",
+  };
   const today = new Date().toISOString().slice(0, 10);
   const [paymentDate, setPaymentDate] = useState(today);
   const [currentStep, setCurrentStep] = useState(0);
@@ -1423,15 +1428,25 @@ export default function InternationalPayment() {
                   {messageMaxLength - message.length} av {messageMaxLength} tegn gjenstår.
                 </P>
               </div>
-              <DatePicker
-                label="Betalingsdato"
-                size="medium"
-                showInput
-                date={paymentDate}
-                onChange={({ date }) => {
-                  if (date) setPaymentDate(date);
-                }}
-              />
+              {/* Hjelpeknapp ved labelen, samme mønster som «Fra konto». */}
+              <div>
+                <FormLabel forId={paymentDateFieldId} style={{ marginBottom: "0.5rem" }}>
+                  Betalingsdato
+                  <span style={{ marginLeft: "0.45em", whiteSpace: "nowrap" }}>
+                    <HelpButtonInline contentId={paymentDateHelpId} help={paymentDateHelp} />
+                  </span>
+                </FormLabel>
+                <HelpButtonInlineContent contentId={paymentDateHelpId} help={paymentDateHelp} bottom="x-small" />
+                <DatePicker
+                  id={paymentDateFieldId}
+                  size="medium"
+                  showInput
+                  date={paymentDate}
+                  onChange={({ date }) => {
+                    if (date) setPaymentDate(date);
+                  }}
+                />
+              </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "16px", alignItems: "flex-start" }}>
                 <Button
                   variant="tertiary"
