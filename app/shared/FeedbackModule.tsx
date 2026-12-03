@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Button, Textarea } from "@dnb/eufemia/components";
 import { P } from "@dnb/eufemia/elements";
 import { thumbs_down, thumbs_up } from "@dnb/eufemia/icons";
+import "./FeedbackModule.css";
 
 type Answer = "liker" | "liker-ikke";
 

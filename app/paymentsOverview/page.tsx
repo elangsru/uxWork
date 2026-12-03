@@ -13,7 +13,7 @@ import EditPaymentForm from "./EditPaymentForm";
 import EditTransferForm from "./EditTransferForm";
 import DelayedSelection from "./DelayedSelection";
 import FilterBox from "./FilterBox";
-import FeedbackModule from "./FeedbackModule";
+import FeedbackModule from "../shared/FeedbackModule";
 import GroupCard from "./GroupCard";
 import GroupingRow from "./GroupingRow";
 import ToolsPanel from "./ToolsPanel";

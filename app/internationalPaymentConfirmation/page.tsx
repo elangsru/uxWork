@@ -2,9 +2,10 @@
 
 import { useState, useEffect, type CSSProperties } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
-import { Button, Icon, List, Switch, Textarea } from "@dnb/eufemia/components";
-import { H1, H2, H3, P } from "@dnb/eufemia/elements";
-import { transfer_to, thumbs_up, thumbs_down, filter, close } from "@dnb/eufemia/icons";
+import { Avatar, Breadcrumb, Button, FormStatus, Icon, List, Switch } from "@dnb/eufemia/components";
+import FeedbackModule from "../shared/FeedbackModule";
+import { H1, H3, Hr, P } from "@dnb/eufemia/elements";
+import { filter, close } from "@dnb/eufemia/icons";
 
 const PAYMENT = {
   fromName: "Lønnskonto",
@@ -17,7 +18,11 @@ const PAYMENT = {
 
 export default function InternationalPaymentConfirmation() {
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [showFeedback, setShowFeedback] = useState(false);
+  // På som standard; kan slås av med «Show feedback» i Configurations.
+  const [showFeedback, setShowFeedback] = useState(true);
+  // «Show info» i Configurations: infoboksen under Dato. Simulerer at valgt
+  // dato var helg/helligdag; datoen selv flyttes ikke.
+  const [showDateInfo, setShowDateInfo] = useState(false);
   const [fullWidth, setFullWidth] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -32,11 +37,11 @@ export default function InternationalPaymentConfirmation() {
   const [amountInNok, setAmountInNok] = useState(false);
   const [currencyCode, setCurrencyCode] = useState("");
   const [paymentDate, setPaymentDate] = useState("");
-  const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
-  const [feedbackText, setFeedbackText] = useState("");
 
   useEffect(() => {
-    const fw = sessionStorage.getItem("fullWidth");
+    // Egen nøkkel: skjemastegene lagrer «fullWidth» som av, men kvitteringen
+    // skal åpne i full bredde uansett hva som var valgt der.
+    const fw = sessionStorage.getItem("confirmationFullWidth");
     const dm = sessionStorage.getItem("darkMode");
     const to = sessionStorage.getItem("toolsOpen");
     setFullWidth(fw === null ? true : fw === "true");
@@ -57,7 +62,7 @@ export default function InternationalPaymentConfirmation() {
   }, []);
 
   useEffect(() => {
-    if (hydrated) sessionStorage.setItem("fullWidth", String(fullWidth));
+    if (hydrated) sessionStorage.setItem("confirmationFullWidth", String(fullWidth));
   }, [fullWidth, hydrated]);
 
   useEffect(() => {
@@ -83,11 +88,12 @@ export default function InternationalPaymentConfirmation() {
     : costOption === "mottaker"
     ? 0
     : 60;
+  // Betalingstypen vises i grått under beløpet; tittelen er bare «Pris».
   const costLabel = isEuropa
-    ? "Pris - Europa-betaling"
+    ? "Europa-betaling"
     : isSepa
-    ? "Pris - SEPA-betaling"
-    : "Pris - Cross border-betaling";
+    ? "SEPA-betaling"
+    : "Cross border-betaling";
   const fmtNok = (v: number) => v.toLocaleString("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtDate = (iso: string) => {
     if (!iso) return "—";
@@ -133,11 +139,48 @@ export default function InternationalPaymentConfirmation() {
         .receipt-list .dnb-list__item:not(:last-child) {
           border-bottom: 1px solid var(--token-color-stroke-neutral-subtle);
         }
+        /* Infoboks under Dato: samme oppsett som i oppsummeringen. */
+        .receipt-list .dnb-list__item__footer-separator { display: none; }
+        .receipt-list .dnb-list__item__footer { padding-top: 0; }
       `}</style>
+      {/* Toppfelt med brødsmulesti, samme oppsett som på Betal utland */}
+      <div style={{
+        background: "var(--token-color-background-page-background, var(--token-color-background-neutral))",
+        height: "80px",
+        display: "flex",
+        alignItems: "flex-end",
+        boxSizing: "border-box",
+      }}>
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "32px",
+          height: "62px",
+          padding: "0 48px",
+          maxWidth: "calc(72rem + 96px)",
+          margin: "0 auto",
+          width: "100%",
+          boxSizing: "border-box",
+        }}>
+          <Breadcrumb
+            variant="multiple"
+            navText="Sidehierarki"
+            data={[
+              { text: "Hjem", href: "/" },
+              { text: "Betalingsoversikt", href: "/paymentsOverview" },
+              { text: "Betal utland" },
+            ]}
+          />
+          <div style={{ marginLeft: "auto", display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
+            <Avatar size="medium" variant="primary" hasLabel>E</Avatar>
+            <Button variant="tertiary" size="small" icon="chevron_down" iconPosition="right">Meg</Button>
+          </div>
+        </div>
+      </div>
       <div
         style={{
           background: "var(--token-color-background-neutral-subtle)",
-          minHeight: "100vh",
+          minHeight: "calc(100vh - 80px)",
           padding: "48px",
           boxSizing: "border-box",
         }}
@@ -150,7 +193,7 @@ export default function InternationalPaymentConfirmation() {
             display: "flex",
             flexDirection: "column",
             gap: "32px",
-            minHeight: "calc(100vh - 96px)",
+            minHeight: "calc(100vh - 176px)",
             boxSizing: "border-box",
             maxWidth: "72rem",
             margin: "0 auto",
@@ -159,58 +202,63 @@ export default function InternationalPaymentConfirmation() {
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: "32px", maxWidth: fullWidth ? "100%" : "488px", width: "100%" }}>
-            <H1 size="x-large">Betal utland</H1>
-
-          {/* Confirmation card */}
-          <div
-            style={{
-              outline: "1px solid var(--ip-card-stroke)",
-              borderRadius: "var(--token-radius-lg)",
-              padding: "32px",
-              display: "flex",
-              gap: "24px",
-              alignItems: "center",
-            }}
-          >
-            <svg
-              width="96"
-              height="86"
-              viewBox="0 0 200.095 178.42"
-              xmlns="http://www.w3.org/2000/svg"
-              style={{ flexShrink: 0 }}
-              aria-hidden="true"
+            {/* Hero etter malen «Hero/status» i Figma: ingen boks, innholdet står
+                rett på siden. Avstander fra malen:
+                - 40px (responsive-layout-xl) mellom tittel og innhold og mellom
+                  tekstblokkene: large + x-small (32 + 8px), Eufemias måte å
+                  kombinere trinn på.
+                - 56px (layout-3xl = --spacing-xx-large) under hero. Over hero
+                  brukes kortets 48px toppadding, så tittelen står på samme
+                  høyde som på de andre sidene og ikke hopper ved navigering.
+                - 16px (--spacing-small) mellom knappene.
+                Kortet har 48px toppadding og 32px gap mellom barna, så det
+                trekkes fra der malens tall ellers ville blitt for store. */}
+            <section
+              aria-labelledby="receipt-status-title"
+              style={{ display: "flex", flexDirection: "column", gap: "calc(var(--spacing-large) + var(--spacing-x-small))" }}
             >
-              <path
-                d="M178.39 91.5384C178.85 73.9001 174.07 56.5213 164.653 41.5998C155.237 26.6783 141.607 14.8843 125.487 7.70925C109.368 0.534179 91.4825 -1.69969 74.0934 1.29014C56.7042 4.27997 40.5922 12.3592 27.7948 24.5062C14.9974 36.6531 6.08942 52.3222 2.19741 69.5319C-1.69461 86.7416 -0.395883 104.719 5.92936 121.191C12.2546 137.662 23.3223 151.888 37.7327 162.07C52.1432 172.251 69.2492 177.93 86.8875 178.39C110.538 179.006 133.465 170.202 150.625 153.914C167.785 137.626 177.772 115.189 178.39 91.5384Z"
-                fill="#00353F"
-              />
-              <path
-                transform="translate(28.49 13.63)"
-                d="M47.9049 134.31L1.81338 73.8349C0.410342 72.0288 -0.217757 69.7393 0.0672565 67.4701C0.35227 65.2009 1.52705 63.1379 3.33315 61.7348C5.13926 60.3318 7.42874 59.7037 9.69794 59.9887C11.9671 60.2737 14.0302 61.4485 15.4332 63.2546L48.6524 106.34C68.3513 82.1563 124.309 14.8709 160.584 0.503667C162.594 -0.224496 164.805 -0.161142 166.77 0.680884C168.735 1.52291 170.306 3.08059 171.165 5.03808C171.819 7.05167 171.72 9.23445 170.886 11.1806C170.052 13.1267 168.54 14.7037 166.63 15.6184C128.079 30.7331 55.4955 123.73 55.4955 124.494L47.9049 134.31Z"
-                fill="#00B07D"
-              />
-            </svg>
-            <div style={{ display: "flex", flexDirection: "column", gap: "16px", flex: 1 }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <H2 style={{ margin: 0 }}>Fullført</H2>
-                <P>Betaling lagt til forfall</P>
+              {/* Tittel og knapper side om side med illustrasjonen; brytes under
+                  hverandre når det blir trangt (minst 288px hver, som i malen). */}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--spacing-xx-large) calc(var(--spacing-large) + var(--spacing-x-small))", alignItems: "flex-start" }}>
+                <div
+                  style={{
+                    flex: "1 1 0",
+                    minWidth: "18rem",
+                    maxWidth: "35rem",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "calc(var(--spacing-large) + var(--spacing-x-small))",
+                  }}
+                >
+                  {/* Sidetittelen er selve kvitteringen; «Betal utland» står i
+                      brødsmulestien og fanetittelen. */}
+                  <H1 id="receipt-status-title" size="x-large" style={{ margin: 0 }}>Betalingen er lagt til forfall</H1>
+                  <P style={{ margin: 0 }}>Du finner den i betalingsoversikten der den kan redigeres frem til forfall.</P>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--spacing-small)" }}>
+                    <Button variant="primary" text="Ny betaling" href="/internationalPayment" />
+                    <Button variant="tertiary" text="Til betalingsoversikt" href="/paymentsOverview" />
+                  </div>
+                </div>
+                {/* Dekorativ: tittelen sier allerede at betalingen er lagt til forfall. */}
+                <div style={{ flex: "1 1 0", minWidth: "18rem", display: "flex", justifyContent: "center" }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/illustrations/payment-complete.svg" alt="" width={232} height={232} />
+                </div>
               </div>
-              <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                <Button
-                  variant="primary"
-                  text="Ny betaling"
-                  icon={transfer_to}
-                  iconPosition="left"
-                  href="/internationalPayment"
-                />
-                <Button
-                  variant="secondary"
-                  text="Betalingsoversikt"
-                  href="/paymentsOverview"
-                />
-              </div>
-            </div>
-          </div>
+            </section>
+            {/* Skillelinje i full bredde av kortet: trekkes ut over kortets
+                96px sidepadding, som «Divider» i malen. 56px over (hero sin
+                bunnpadding) og 48px under (malens «Application slot»,
+                = --spacing-x-large), minus kortets 32px gap på hver side. */}
+            <Hr
+              space={0}
+              style={{
+                marginInline: "-96px",
+                width: "calc(100% + 192px)",
+                marginTop: "calc(var(--spacing-xx-large) - 32px)",
+                marginBottom: "calc(var(--spacing-x-large) - 32px)",
+              }}
+            />
 
           {/* Detaljer */}
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -223,10 +271,16 @@ export default function InternationalPaymentConfirmation() {
                 overflow: "hidden",
               }}
             >
-              <List.Container>
+              <List.Container striped>
                 <List.Item.Basic>
-                  <List.Cell.Title>Betalingsdato</List.Cell.Title>
+                  <List.Cell.Title>Dato</List.Cell.Title>
                   <List.Cell.End>{fmtDate(paymentDate)}</List.Cell.End>
+                  {/* Høyrejustert, så boksen står under datoen og ikke under «Dato». */}
+                  {showDateInfo && (
+                    <List.Cell.Footer style={{ justifyContent: "flex-end" }}>
+                      <FormStatus state="information" text="Dato ble justert til neste virkedag." />
+                    </List.Cell.Footer>
+                  )}
                 </List.Item.Basic>
                 <List.Item.Basic>
                   <List.Cell.Title>Betalt fra</List.Cell.Title>
@@ -254,14 +308,17 @@ export default function InternationalPaymentConfirmation() {
                   <List.Cell.Title>Beløp</List.Cell.Title>
                   <List.Cell.End>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", lineHeight: 1.3 }}>
-                      <span>{currencyCode || "—"} {fmtNok(foreignAmount)}</span>
-                      <span style={{ color: "var(--token-color-text-neutral-alternative)", fontSize: "var(--font-size-small)", fontWeight: "var(--font-weight-regular)" }}>≈ NOK {fmtNok(nokAmount)} (estimert)</span>
+                      {/* Beløpet brukeren tastet står øverst; det omregnede står
+                          i grått under som estimat. Med «NOK» på i steg 1 er det
+                          NOK øverst og valutaen under, ellers omvendt. */}
+                      <span>
+                        {amountInNok ? `NOK ${fmtNok(nokAmount)}` : `${currencyCode || "—"} ${fmtNok(foreignAmount)}`}
+                      </span>
+                      <span style={{ color: "var(--token-color-text-neutral-alternative)", fontSize: "var(--font-size-small)", fontWeight: "var(--font-weight-regular)" }}>
+                        ≈ {amountInNok ? `${currencyCode || "—"} ${fmtNok(foreignAmount)}` : `NOK ${fmtNok(nokAmount)}`} (estimert)
+                      </span>
                     </div>
                   </List.Cell.End>
-                </List.Item.Basic>
-                <List.Item.Basic>
-                  <List.Cell.Title>{costLabel}</List.Cell.Title>
-                  <List.Cell.End>{costDisplay}</List.Cell.End>
                 </List.Item.Basic>
                 {message && (
                   <List.Item.Basic>
@@ -269,44 +326,22 @@ export default function InternationalPaymentConfirmation() {
                     <List.Cell.End>&ldquo;{message}&rdquo;</List.Cell.End>
                   </List.Item.Basic>
                 )}
+                {/* Prisen (f.eks. SEPA-betaling) står sist, etter meldingen. */}
+                <List.Item.Basic>
+                  <List.Cell.Title>Pris</List.Cell.Title>
+                  <List.Cell.End>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", lineHeight: 1.3 }}>
+                      <span>{costDisplay}</span>
+                      <span style={{ color: "var(--token-color-text-neutral-alternative)", fontSize: "var(--font-size-small)", fontWeight: "var(--font-weight-regular)" }}>{costLabel}</span>
+                    </div>
+                  </List.Cell.End>
+                </List.Item.Basic>
               </List.Container>
             </div>
           </div>
 
-          {/* Feedback */}
-          {showFeedback && (
-            <div
-              style={{
-                background: "var(--token-color-background-info-subtle)",
-                borderRadius: "var(--token-radius-lg)",
-                padding: "24px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "16px",
-              }}
-            >
-              <P style={{ margin: 0 }}>Hva synes du om den løsningen for betale til utlandet?</P>
-              <div style={{ display: "flex", gap: "24px" }}>
-                <Button variant="tertiary" text="Liker" icon={thumbs_up} iconPosition="right" onClick={() => setFeedback("like")} />
-                <Button variant="tertiary" text="Liker ikke" icon={thumbs_down} iconPosition="right" onClick={() => setFeedback("dislike")} />
-              </div>
-              {feedback && (
-                <Textarea
-                  label={
-                    <>
-                      Vil du legge til noe?{" "}
-                      <span style={{ color: "var(--token-color-text-neutral-alternative)", fontWeight: "normal" }}>(Valgfritt)</span>
-                    </>
-                  }
-                  rows={4}
-                  stretch
-                  placeholder="Ikke oppgi personlige opplysninger eller sensitiv informasjon i dette feltet."
-                  value={feedbackText}
-                  onChange={({ value }) => setFeedbackText(value)}
-                />
-              )}
-            </div>
-          )}
+          {/* Samme tilbakemeldingsmodul som på Betalingsoversikt. */}
+          {showFeedback && <FeedbackModule question="Hva synes du om løsningen for å betale til utlandet?" />}
           </div>
         </div>
       </div>
@@ -374,6 +409,11 @@ export default function InternationalPaymentConfirmation() {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--token-color-background-neutral-subtle, #f8f8f8)", borderRadius: "var(--token-radius-md, 8px)", padding: "16px" }}>
             <P size="basis" style={{ margin: 0 }}>Show feedback</P>
             <Switch label="Show feedback" labelSrOnly checked={showFeedback} onChange={({ checked }) => setShowFeedback(checked)} />
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--token-color-background-neutral-subtle, #f8f8f8)", borderRadius: "var(--token-radius-md, 8px)", padding: "16px" }}>
+            <P size="basis" style={{ margin: 0 }}>Show info</P>
+            <Switch label="Show info" labelSrOnly checked={showDateInfo} onChange={({ checked }) => setShowDateInfo(checked)} />
           </div>
         </div>
       )}

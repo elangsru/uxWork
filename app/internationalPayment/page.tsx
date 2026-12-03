@@ -104,7 +104,6 @@ function SummaryStep({
           href="https://www.dnb.no/dagligbank/betaling/til-utland"
           target="_blank"
           rel="noopener noreferrer"
-          noLaunchIcon
         >
           her
         </Anchor>
@@ -153,23 +152,22 @@ function SummaryStep({
         }
         .summary-container .dnb-list__item__footer-separator { display: none; }
         .summary-container .dnb-list__item__footer { padding-top: 0; }
-        .summary-container .dnb-form-status,
-        .summary-container .dnb-form-status__shell,
-        .summary-container .dnb-form-status__text { max-width: none !important; width: 100%; }
+        /* FormStatus beholder Eufemias egen bredde: teksten følger
+           --prose-max-width, og boksen slutter der teksten slutter. */
       `}</style>
 
-      {/* Oppsummering */}
+      {/* Se over og fullfør */}
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-        <H3>Oppsummering</H3>
+        <H3>Se over og fullfør</H3>
         <div className="summary-container" style={summaryCardStyle}>
           <List.Container>
             <List.Item.Basic>
-              <List.Cell.Title>Betalingsdato</List.Cell.Title>
+              <List.Cell.Title>Dato</List.Cell.Title>
               <List.Cell.End>{fmtDate(paymentDate)}</List.Cell.End>
             </List.Item.Basic>
             <List.Item.Basic>
               <List.Cell.Title>
-                Du sender
+                Du sender{amountInNok ? "" : " (ca.)"}
                 {fromAccount && (
                   <List.Cell.Title.Subline variant="description">
                     {/* Norsk kontonummer skrives med punktum (4.2.5), mens
@@ -179,20 +177,22 @@ function SummaryStep({
                   </List.Cell.Title.Subline>
                 )}
               </List.Cell.Title>
-              {/* «Ca.» står foran beløpet, ikke i tittelen. Gjelder når beløpet er
-                  utledet: NOK-siden er omregnet når brukeren tastet i valuta. */}
-              <List.Cell.End>{amountInNok ? "" : "Ca. "}NOK {fmtAmount(nokAmount)}</List.Cell.End>
+              {/* «(ca.)» står i tittelen, ikke foran beløpet. Gjelder raden med
+                  utledet beløp: NOK-siden er omregnet når brukeren tastet i valuta,
+                  valutasiden når brukeren tastet i NOK. */}
+              <List.Cell.End>NOK {fmtAmount(nokAmount)}</List.Cell.End>
             </List.Item.Basic>
             <List.Item.Basic>
               <List.Cell.Title>
                 {recipient ? `${recipient.name} mottar` : "Mottaker mottar"}
+                {amountInNok ? " (ca.)" : ""}
                 {recipient && (
                   <List.Cell.Title.Subline variant="description">
                     {recipient.iban}
                   </List.Cell.Title.Subline>
                 )}
               </List.Cell.Title>
-              <List.Cell.End>{amountInNok ? "Ca. " : ""}{currencyCode} {fmtAmount(foreignAmount)}</List.Cell.End>
+              <List.Cell.End>{currencyCode} {fmtAmount(foreignAmount)}</List.Cell.End>
             </List.Item.Basic>
             <List.Item.Basic>
               <List.Cell.Title>Valutakurs ({currencyCode} 1)</List.Cell.Title>
@@ -200,8 +200,7 @@ function SummaryStep({
               <List.Cell.Footer>
                 <FormStatus
                   state="information"
-                  stretch
-                  text="Valutakurs er kun foreløpig. Endelig kurs settes når betalingen gjennomføres."
+                  text="Valutakurs er kun foreløpig. Korrekt kurs fastsettes når betalingen gjennomføres."
                 />
               </List.Cell.Footer>
             </List.Item.Basic>
@@ -242,7 +241,7 @@ function SummaryStep({
               <List.Cell.End>{costDisplay}</List.Cell.End>
               {costMessage && (
                 <List.Cell.Footer>
-                  <FormStatus state="information" stretch text={costMessage} />
+                  <FormStatus state="information" text={costMessage} />
                 </List.Cell.Footer>
               )}
             </List.Item.Basic>
@@ -1139,7 +1138,9 @@ export default function InternationalPayment() {
             {/* Egen wrapper så ingressen ligger tett under tittelen, ikke 32px unna som stegindikatoren. */}
             <div>
               <H1 size="x-large" bottom="x-small">Betal utland</H1>
-              <P>
+              {/* Samme bredde som stegindikatoren og innholdet under, så teksten
+                  brytes i flukt med kolonnen i stedet for å gå forbi den. */}
+              <P style={{ maxWidth: fullWidth ? "100%" : "488px" }}>
                 Foreta betaling til utlandet. Du har fortsatt tilgang til{" "}
                 <Anchor href="#" target="_blank" rel="noopener noreferrer" noLaunchIcon>
                   gammel løsning
@@ -1257,7 +1258,6 @@ export default function InternationalPayment() {
                               røde tilstanden bare blinket før bytte av steg. */}
                           <FormStatus
                             state={submitted ? "error" : "warning"}
-                            stretch
                             text={addressWarningText}
                           />
                         </List.Cell.Footer>
