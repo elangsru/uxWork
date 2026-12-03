@@ -1727,14 +1727,22 @@ export default function PaymentsOverview() {
                   </P>
                 </div>
                 {/* Oppfordringen til tilbakemelding følger modulen: «tilbakemeldinger»
-                    lenker ned til den, og avsnittet fjernes når modulen er slått
-                    av i Tools-menyen. */}
-                {showFeedback && (
-                  <P>
-                    Gi oss gjerne <Anchor href={`#${FEEDBACK_ID}`}>tilbakemeldinger</Anchor> på hvordan du
-                    opplever den nye oversikten. Forbedringer og nye funksjoner legges til fortløpende.
-                  </P>
-                )}
+                    lenker ned til den, og den delen fjernes når modulen er slått
+                    av i Tools-menyen. Setningen om gammel løsning står alltid,
+                    som på Betal, Betal utland og Overføring. */}
+                <P>
+                  {showFeedback && (
+                    <>
+                      Gi oss gjerne <Anchor href={`#${FEEDBACK_ID}`}>tilbakemeldinger</Anchor> på hvordan du
+                      opplever den nye oversikten. Forbedringer og nye funksjoner legges til fortløpende.{" "}
+                    </>
+                  )}
+                  Du har fortsatt tilgang til{" "}
+                  <Anchor href="#" target="_blank" rel="noopener noreferrer" noLaunchIcon>
+                    gammel løsning
+                  </Anchor>
+                  .
+                </P>
               </div>
               <div className="po-actions">
                 <Button variant="primary" text="Overfør" href="/transfer" icon={transfer} iconPosition="left" />
