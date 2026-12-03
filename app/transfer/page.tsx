@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import Theme from "@dnb/eufemia/shared/Theme";
 import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, Checkbox, DatePicker, InputMasked, Textarea } from "@dnb/eufemia/components";
 import { H1, P } from "@dnb/eufemia/elements";
@@ -66,6 +67,7 @@ const todayIso = () => {
 };
 
 export default function Transfer() {
+  const router = useRouter();
   const [fromKey, setFromKey] = useState<string>(ownAccounts[0].number);
   const [toKey, setToKey] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
@@ -77,6 +79,23 @@ export default function Transfer() {
 
   // Kan ikke overføre til samme konto som det trekkes fra.
   const toAccounts = ownAccounts.filter((a) => a.number !== fromKey);
+
+  // Lagrer overføringen for kvitteringen og går dit. Egne nøkler med
+  // «transfer»-prefiks, så de ikke blandes med betalingene. Ingen validering
+  // ennå; tomme felt vises som «—» på kvitteringen.
+  function confirmTransfer() {
+    const from = ownAccounts.find((a) => a.number === fromKey);
+    const to = ownAccounts.find((a) => a.number === toKey);
+    sessionStorage.setItem("transferFromName", from?.name ?? "");
+    sessionStorage.setItem("transferFromNumber", from?.number ?? "");
+    sessionStorage.setItem("transferToName", to?.name ?? "");
+    sessionStorage.setItem("transferToNumber", to?.number ?? "");
+    sessionStorage.setItem("transferAmount", amount);
+    sessionStorage.setItem("transferMessage", message);
+    sessionStorage.setItem("transferPaymentDate", transferDate ?? "");
+    sessionStorage.setItem("transferRecurring", String(recurring));
+    router.push("/transferConfirmation");
+  }
 
   return (
     <Theme colorScheme="light">
@@ -216,7 +235,7 @@ export default function Transfer() {
               checked={recurring}
               onChange={({ checked }) => setRecurring(checked)}
             />
-            <Button variant="primary" text="Overfør" style={{ alignSelf: "flex-start" }} />
+            <Button variant="primary" text="Overfør" style={{ alignSelf: "flex-start" }} onClick={confirmTransfer} />
           </div>
         </main>
       </div>

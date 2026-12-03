@@ -15,9 +15,6 @@ export default function DomesticPaymentConfirmation() {
   const [toolsOpen, setToolsOpen] = useState(false);
   // På som standard; kan slås av med «Show feedback» i Configurations.
   const [showFeedback, setShowFeedback] = useState(true);
-  // «Show info» i Configurations: grå linje under Dato. Simulerer at valgt
-  // dato var helg/helligdag; datoen selv flyttes ikke.
-  const [showDateInfo, setShowDateInfo] = useState(false);
   const [fullWidth, setFullWidth] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -28,6 +25,9 @@ export default function DomesticPaymentConfirmation() {
   const [toNumber, setToNumber] = useState("");
   const [amount, setAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState("");
+  // Tilfeldig transaksjons-ID på 10 tegn (store bokstaver og tall). Lages på
+  // klienten etter mount, så server og klient ikke får ulik verdi.
+  const [transactionId, setTransactionId] = useState("");
 
   useEffect(() => {
     // Egen nøkkel: skjemastegene lagrer «fullWidth» som av, men kvitteringen
@@ -45,6 +45,8 @@ export default function DomesticPaymentConfirmation() {
     setToNumber(sessionStorage.getItem("domesticToNumber") ?? "");
     setAmount(sessionStorage.getItem("domesticAmount") ?? "");
     setPaymentDate(sessionStorage.getItem("domesticPaymentDate") ?? "");
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    setTransactionId(Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join(""));
     setHydrated(true);
   }, []);
 
@@ -229,16 +231,14 @@ export default function DomesticPaymentConfirmation() {
               <List.Container striped>
                 <List.Item.Basic>
                   <List.Cell.Title>Dato</List.Cell.Title>
-                  {/* Med «Show info» står en grå linje under datoen, samme stil
-                      som estimatet under Beløp. */}
+                  {/* Grå linje under datoen, samme stil som estimatet under Beløp. Vises
+                      alltid; datoen selv flyttes ikke. */}
                   <List.Cell.End>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", lineHeight: 1.3 }}>
                       <span>{fmtDate(paymentDate)}</span>
-                      {showDateInfo && (
-                        <span style={{ color: "var(--token-color-text-neutral-alternative)", fontSize: "var(--font-size-small)", fontWeight: "var(--font-weight-regular)" }}>
-                          Dato ble justert til neste virkedag.
+                      <span style={{ color: "var(--token-color-text-neutral-alternative)", fontSize: "var(--font-size-small)", fontWeight: "var(--font-weight-regular)" }}>
+                          Dato er justert til neste virkedag.
                         </span>
-                      )}
                     </div>
                   </List.Cell.End>
                 </List.Item.Basic>
@@ -274,6 +274,11 @@ export default function DomesticPaymentConfirmation() {
                     <List.Cell.End>&ldquo;{message}&rdquo;</List.Cell.End>
                   </List.Item.Basic>
                 )}
+                {/* Siste rad, som på Betal utland (der står den etter Pris). */}
+                <List.Item.Basic>
+                  <List.Cell.Title>TransaksjonsID</List.Cell.Title>
+                  <List.Cell.End>{transactionId}</List.Cell.End>
+                </List.Item.Basic>
               </List.Container>
             </div>
           </div>
@@ -349,10 +354,6 @@ export default function DomesticPaymentConfirmation() {
             <Switch label="Show feedback" labelSrOnly checked={showFeedback} onChange={({ checked }) => setShowFeedback(checked)} />
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--token-color-background-neutral-subtle, #f8f8f8)", borderRadius: "var(--token-radius-md, 8px)", padding: "16px" }}>
-            <P size="basis" style={{ margin: 0 }}>Show info</P>
-            <Switch label="Show info" labelSrOnly checked={showDateInfo} onChange={({ checked }) => setShowDateInfo(checked)} />
-          </div>
         </div>
       )}
     </Theme>
