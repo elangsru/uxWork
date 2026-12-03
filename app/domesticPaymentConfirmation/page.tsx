@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
-import { Avatar, Breadcrumb, Button, Icon, List, Switch } from "@dnb/eufemia/components";
+import { Avatar, Breadcrumb, Button, FormStatus, Icon, List, Switch } from "@dnb/eufemia/components";
 import FeedbackModule from "../shared/FeedbackModule";
 import { H1, H3, Hr, P } from "@dnb/eufemia/elements";
 import { filter, close } from "@dnb/eufemia/icons";
@@ -15,6 +15,7 @@ export default function DomesticPaymentConfirmation() {
   const [toolsOpen, setToolsOpen] = useState(false);
   // På som standard; kan slås av med «Show feedback» i Configurations.
   const [showFeedback, setShowFeedback] = useState(true);
+  const [showDateInfo, setShowDateInfo] = useState(false);
   const [fullWidth, setFullWidth] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -99,6 +100,9 @@ export default function DomesticPaymentConfirmation() {
         .receipt-list .dnb-list__item:not(:last-child) {
           border-bottom: 1px solid var(--token-color-stroke-neutral-subtle);
         }
+        /* Infoboks under Dato: ingen skillelinje over, og tett under raden. */
+        .receipt-list .dnb-list__item__footer-separator { display: none; }
+        .receipt-list .dnb-list__item__footer { padding-top: 0; }
       `}</style>
       {/* Toppfelt med brødsmulesti, samme oppsett som på Betal */}
       <div style={{
@@ -231,16 +235,18 @@ export default function DomesticPaymentConfirmation() {
               <List.Container striped>
                 <List.Item.Basic>
                   <List.Cell.Title>Dato</List.Cell.Title>
-                  {/* Grå linje under datoen, samme stil som estimatet under Beløp. Vises
-                      alltid; datoen selv flyttes ikke. */}
-                  <List.Cell.End>
-                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", lineHeight: 1.3 }}>
-                      <span>{fmtDate(paymentDate)}</span>
-                      <span style={{ color: "var(--token-color-text-neutral-alternative)", fontSize: "var(--font-size-small)", fontWeight: "var(--font-weight-regular)" }}>
-                          Dato er justert til neste virkedag.
-                        </span>
-                    </div>
-                  </List.Cell.End>
+                  <List.Cell.End>{fmtDate(paymentDate)}</List.Cell.End>
+                  {/* «Show date info» i Configurations: infoboks venstrestilt under
+                      raden. Simulerer at valgt dato var helg/helligdag; datoen
+                      selv flyttes ikke. */}
+                  {showDateInfo && (
+                    <List.Cell.Footer>
+                      <FormStatus
+                        state="information"
+                        text="Valgte dato er en helg/helligdag og er justert til neste virkedag."
+                      />
+                    </List.Cell.Footer>
+                  )}
                 </List.Item.Basic>
                 <List.Item.Basic>
                   <List.Cell.Title>Betalt fra</List.Cell.Title>
@@ -352,6 +358,11 @@ export default function DomesticPaymentConfirmation() {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--token-color-background-neutral-subtle, #f8f8f8)", borderRadius: "var(--token-radius-md, 8px)", padding: "16px" }}>
             <P size="basis" style={{ margin: 0 }}>Show feedback</P>
             <Switch label="Show feedback" labelSrOnly checked={showFeedback} onChange={({ checked }) => setShowFeedback(checked)} />
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--token-color-background-neutral-subtle, #f8f8f8)", borderRadius: "var(--token-radius-md, 8px)", padding: "16px" }}>
+            <P size="basis" style={{ margin: 0 }}>Show date info</P>
+            <Switch label="Show date info" labelSrOnly checked={showDateInfo} onChange={({ checked }) => setShowDateInfo(checked)} />
           </div>
 
         </div>
