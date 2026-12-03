@@ -2,7 +2,7 @@
 
 import { useState, useEffect, type CSSProperties } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
-import { Avatar, Breadcrumb, Button, FormStatus, Icon, List, Switch } from "@dnb/eufemia/components";
+import { Avatar, Breadcrumb, Button, Icon, List, Switch } from "@dnb/eufemia/components";
 import FeedbackModule from "../shared/FeedbackModule";
 import { H1, H3, Hr, P } from "@dnb/eufemia/elements";
 import { filter, close } from "@dnb/eufemia/icons";
@@ -20,7 +20,7 @@ export default function InternationalPaymentConfirmation() {
   const [toolsOpen, setToolsOpen] = useState(false);
   // På som standard; kan slås av med «Show feedback» i Configurations.
   const [showFeedback, setShowFeedback] = useState(true);
-  // «Show info» i Configurations: infoboksen under Dato. Simulerer at valgt
+  // «Show info» i Configurations: grå linje under Dato. Simulerer at valgt
   // dato var helg/helligdag; datoen selv flyttes ikke.
   const [showDateInfo, setShowDateInfo] = useState(false);
   const [fullWidth, setFullWidth] = useState(true);
@@ -139,9 +139,6 @@ export default function InternationalPaymentConfirmation() {
         .receipt-list .dnb-list__item:not(:last-child) {
           border-bottom: 1px solid var(--token-color-stroke-neutral-subtle);
         }
-        /* Infoboks under Dato: samme oppsett som i oppsummeringen. */
-        .receipt-list .dnb-list__item__footer-separator { display: none; }
-        .receipt-list .dnb-list__item__footer { padding-top: 0; }
       `}</style>
       {/* Toppfelt med brødsmulesti, samme oppsett som på Betal utland */}
       <div style={{
@@ -274,13 +271,18 @@ export default function InternationalPaymentConfirmation() {
               <List.Container striped>
                 <List.Item.Basic>
                   <List.Cell.Title>Dato</List.Cell.Title>
-                  <List.Cell.End>{fmtDate(paymentDate)}</List.Cell.End>
-                  {/* Høyrejustert, så boksen står under datoen og ikke under «Dato». */}
-                  {showDateInfo && (
-                    <List.Cell.Footer style={{ justifyContent: "flex-end" }}>
-                      <FormStatus state="information" text="Dato ble justert til neste virkedag." />
-                    </List.Cell.Footer>
-                  )}
+                  {/* Med «Show info» står en grå linje under datoen, samme stil
+                      som estimatet under Beløp. */}
+                  <List.Cell.End>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", lineHeight: 1.3 }}>
+                      <span>{fmtDate(paymentDate)}</span>
+                      {showDateInfo && (
+                        <span style={{ color: "var(--token-color-text-neutral-alternative)", fontSize: "var(--font-size-small)", fontWeight: "var(--font-weight-regular)" }}>
+                          Dato ble justert til neste virkedag.
+                        </span>
+                      )}
+                    </div>
+                  </List.Cell.End>
                 </List.Item.Basic>
                 <List.Item.Basic>
                   <List.Cell.Title>Betalt fra</List.Cell.Title>

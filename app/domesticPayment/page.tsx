@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Theme from "@dnb/eufemia/shared/Theme";
 import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, DatePicker, FormLabel, Input, InputMasked, Textarea } from "@dnb/eufemia/components";
 // HelpButtonInline eksporteres ikke fra pakkeroten — må dyp-importeres,
@@ -48,6 +49,7 @@ const fromAccountHelp = {
 const messageMaxLength = 70;
 
 export default function DomesticPayment() {
+  const router = useRouter();
   const [selectedFromKey, setSelectedFromKey] = useState<string | null>(null);
   const [selectedToKey, setSelectedToKey] = useState<string | null>(null);
   const [recipientName, setRecipientName] = useState("");
@@ -59,6 +61,22 @@ export default function DomesticPayment() {
   useEffect(() => {
     setPaymentDate(new Date().toISOString().slice(0, 10));
   }, []);
+
+  // Lagrer betalingen for kvitteringen og går dit. Egne nøkler med
+  // «domestic»-prefiks, så de ikke blandes med Betal utland. Ingen validering
+  // ennå; tomme felt vises som «—» på kvitteringen.
+  function confirmPayment() {
+    const from = selectedFromKey !== null ? fromAccountList[Number(selectedFromKey)] : undefined;
+    const to = recipients.find((r) => r.number === selectedToKey);
+    sessionStorage.setItem("domesticFromName", from ? String(from.content[0]) : "");
+    sessionStorage.setItem("domesticFromNumber", from ? String(from.content[1]) : "");
+    sessionStorage.setItem("domesticToName", recipientName || to?.name || "");
+    sessionStorage.setItem("domesticToNumber", to?.number ?? "");
+    sessionStorage.setItem("domesticAmount", amount);
+    sessionStorage.setItem("domesticMessage", message);
+    sessionStorage.setItem("domesticPaymentDate", paymentDate ?? "");
+    router.push("/domesticPaymentConfirmation");
+  }
 
   return (
     <Theme colorScheme="light">
@@ -210,7 +228,7 @@ export default function DomesticPayment() {
                 if (date) setPaymentDate(date);
               }}
             />
-            <Button variant="primary" text="Bekreft betaling" style={{ alignSelf: "flex-start" }} />
+            <Button variant="primary" text="Bekreft betaling" style={{ alignSelf: "flex-start" }} onClick={confirmPayment} />
           </div>
         </div>
       </div>
