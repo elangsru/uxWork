@@ -12,6 +12,7 @@ import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, DatePicker, FormLabel
 // samme som på internationalPayment.
 import HelpButtonInline, { HelpButtonInlineContent } from "@dnb/eufemia/components/help-button/HelpButtonInline";
 import { H1, P } from "@dnb/eufemia/elements";
+import { chevron_left } from "@dnb/eufemia/icons";
 
 // Identisk med fromAccountList på internationalPayment
 const fromAccountList = [
@@ -266,7 +267,12 @@ export default function DomesticPayment() {
                 minDate={paymentDate}
               />
             )}
-            <Button variant="primary" text="Bekreft betaling" style={{ alignSelf: "flex-start" }} onClick={confirmPayment} />
+            {/* Tilbake + Betal, samme oppsett som på Betal utland. Tilbake går
+                til forrige side i historikken (oversikten eller Faste oppdrag). */}
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--spacing-small)" }}>
+              <Button variant="tertiary" text="Tilbake" icon={chevron_left} iconPosition="left" onClick={() => router.back()} />
+              <Button variant="primary" text="Betal" onClick={confirmPayment} />
+            </div>
           </div>
         </div>
       </div>

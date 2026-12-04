@@ -193,7 +193,7 @@ export interface Transaction {
   type: "overforing" | "betaling" | "avtalegiro" | "efaktura";
   unconfirmed?: boolean;
   badge?: string;
-  icon?: "transfer" | "loan" | "savings" | "investment" | "funds";
+  icon?: "transfer" | "account" | "loan" | "savings" | "investment" | "funds";
   /** Avgjør avatarens fallback. Eufemia: person → bokstavversjon, selskap → ikon.
       Bokstaven utledes av Avatar selv fra `recipient` — ikke lagre den her. */
   avatarKind?: "person" | "company";

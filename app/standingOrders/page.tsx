@@ -5,19 +5,64 @@ import Theme from "@dnb/eufemia/shared/Theme";
 import ToolsPanel from "../paymentsOverview/ToolsPanel";
 import useSessionFlag from "../shared/useSessionFlag";
 import { Anchor, Avatar, Breadcrumb, Button } from "@dnb/eufemia/components";
-import { H1, P } from "@dnb/eufemia/elements";
+// HelpButtonInline eksporteres ikke fra pakkeroten — må dyp-importeres,
+// samme som på domesticPayment.
+import HelpButtonInline, { HelpButtonInlineContent } from "@dnb/eufemia/components/help-button/HelpButtonInline";
+import { H1, H2, P } from "@dnb/eufemia/elements";
 import { pay_from, transfer } from "@dnb/eufemia/icons";
 import GroupCard from "../paymentsOverview/GroupCard";
-import { accountDetails, accountKeys, fmtAmount, relativeDate, type AccountKey, type Transaction } from "../paymentsOverview/data";
+import { accountDetails, accountKeys, relativeDate, type Transaction } from "../paymentsOverview/data";
 // Gruppekortene (GroupCard) og radene er stylet her.
 import "../paymentsOverview/paymentsOverview.css";
 
-// Faste oppdrag (standing orders). Samme gruppekort som «Til forfall» på
-// Betalingsoversikt, gruppert på konto: kontonavn og saldo i toppraden, og
-// foreløpig én fast betaling per konto. Demodata, ikke koblet til oversikten.
-const standingOrders: Transaction[] = [
-  { id: "fast-kim-olsen", ...relativeDate(6), recipient: "Kim Olsen", amountNok: 500, accountKey: "felleskonto", type: "betaling", avatarKind: "person", toAccount: "1206 33 45871", message: "Konsertbilletter" },
-  { id: "fast-ask", ...relativeDate(20), recipient: "ASK", amountNok: 1500, accountKey: "lonnskonto", type: "overforing", icon: "investment" },
+// Faste oppdrag (standing orders). Delt i tre seksjoner (fast overføring,
+// fast betaling, sparemål). Innenfor hver seksjon brukes samme gruppekort som
+// «Til forfall» på Betalingsoversikt, gruppert på konto: kontonavn og nummer i
+// toppraden, uten saldo. Demodata, ikke koblet til oversikten.
+// Overlinjen over navnet viser neste trekk og frekvens («Neste trekk 7. desember
+// 2026 - Ukentlig»). Meldingen brukeren har skrevet inn vises som tag under
+// navnet (samme badge som «eFaktura» på Betalingsoversikt); uten melding ingen tag.
+type StandingOrder = Transaction & { frequency: string };
+type Section = { key: string; title: string; rows: StandingOrder[]; help?: { content: React.ReactNode } };
+
+const sections: Section[] = [
+  {
+    key: "overforing",
+    title: "Fast overføring mellom egne kontoer",
+    rows: [
+      // ASK-nummeret er det samme som Aksjesparekonto (ASK) har i Overføring-skjemaet.
+      { id: "fast-ask", ...relativeDate(20), recipient: "ASK 1503 61 47820", amountNok: 1500, accountKey: "lonnskonto", type: "overforing", icon: "investment", toAccount: "1503 61 47820", frequency: "Annenhver uke" },
+      // Intro-kontoene (barnas kontoer). Kontonumre, beløp og frekvens er demodata.
+      { id: "fast-intro-aksel", ...relativeDate(3), recipient: "Intro Aksel 1503 84 20517", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20517", message: "Ukelønn", frequency: "Ukentlig" },
+      { id: "fast-intro-erika", ...relativeDate(3), recipient: "Intro Erika 1503 84 20568", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20568", message: "Ukelønn", frequency: "Ukentlig" },
+    ],
+  },
+  {
+    key: "betaling",
+    title: "Fast betaling",
+    rows: [
+      { id: "fast-kim-olsen", ...relativeDate(6), recipient: "Kim Olsen 1206 33 45871", amountNok: 500, accountKey: "felleskonto", type: "betaling", avatarKind: "person", toAccount: "1206 33 45871", message: "Husleia", frequency: "Månedlig" },
+    ],
+  },
+  {
+    key: "sparemal",
+    title: "Sparemål",
+    // «?» bak tittelen, samme utvidbare hjelpetekst som ved «Fra konto» på Betal.
+    help: {
+      content: (
+        <>
+          Sparemål vises i denne oversikten siden du har satt opp spareregel Fast overføring. Gå til{" "}
+          <Anchor href="https://www.dnb.no/segp/apps/nbp/sparemal?segment=segp#/" target="_blank" rel="noopener noreferrer">
+            sparemålsiden
+          </Anchor>{" "}
+          for å endre regler.
+        </>
+      ),
+    },
+    rows: [
+      { id: "fast-ny-bil", ...relativeDate(11), recipient: "Ny bil 1503 72 91346", amountNok: 2000, accountKey: "lonnskonto", type: "overforing", icon: "savings", toAccount: "1503 72 91346", frequency: "Månedlig" },
+    ],
+  },
 ];
 
 // Ingen godkjenning av faste oppdrag, men GroupCard krever settet.
@@ -27,9 +72,10 @@ export default function StandingOrders() {
   // Tools-menyen (oppe til høyre): dark mode, samme som på de andre sidene.
   const [darkMode, setDarkMode] = useSessionFlag("darkMode");
   const [toolsOpen, setToolsOpen] = useSessionFlag("toolsOpen");
-  // Alle kontoer åpne som standard, som på Betalingsoversikt.
-  const [closed, setClosed] = useState<Record<AccountKey, boolean>>({} as Record<AccountKey, boolean>);
-  const toggle = (key: AccountKey) => setClosed((prev) => ({ ...prev, [key]: !prev[key] }));
+  // Alle grupper åpne som standard, som på Betalingsoversikt. Nøkkelen er
+  // seksjon + konto, så samme konto kan lukkes i én seksjon uten de andre.
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const toggle = (key: string) => setClosed((prev) => ({ ...prev, [key]: !prev[key] }));
 
   return (
     <Theme colorScheme={darkMode ? "dark" : "light"}>
@@ -102,25 +148,51 @@ export default function StandingOrders() {
             </div>
           </div>
 
-          {/* Én gruppe per konto, samme rekkefølge som på Betalingsoversikt. */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-large)" }}>
-            {accountKeys.map((key) => {
-              const acct = accountDetails[key];
-              return (
-                <GroupCard
-                  key={key}
-                  open={!closed[key]}
-                  onToggle={() => toggle(key)}
-                  header={`${acct.name} ${acct.number}`}
-                  headerEnd={fmtAmount(acct.balance)}
-                  rows={standingOrders.filter((t) => t.accountKey === key)}
-                  overlineFor={(tx) => tx.date}
-                  confirmedIds={noConfirmed}
-                  onConfirm={() => {}}
-                />
-              );
-            })}
-          </div>
+          {/* Én seksjon per type oppdrag. Inni seksjonen én gruppe per konto
+              som har oppdrag, samme rekkefølge som på Betalingsoversikt. */}
+          {sections.map((section) => (
+            <section key={section.key} style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-small)" }}>
+              {section.help ? (
+                <div>
+                  <H2 size="large">
+                    {section.title}
+                    <span style={{ marginLeft: "0.45em", whiteSpace: "nowrap" }}>
+                      <HelpButtonInline contentId={`${section.key}-help`} help={section.help} />
+                    </span>
+                  </H2>
+                  <HelpButtonInlineContent contentId={`${section.key}-help`} help={section.help} top="x-small" />
+                </div>
+              ) : (
+                <H2 size="large">{section.title}</H2>
+              )}
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-large)" }}>
+                {accountKeys
+                  .filter((key) => section.rows.some((t) => t.accountKey === key))
+                  .map((key) => {
+                    const acct = accountDetails[key];
+                    const groupKey = `${section.key}-${key}`;
+                    return (
+                      <GroupCard
+                        key={groupKey}
+                        open={!closed[groupKey]}
+                        onToggle={() => toggle(groupKey)}
+                        header={`Fra: ${acct.name} ${acct.number}`}
+                        rows={section.rows
+                          .filter((t) => t.accountKey === key)
+                          // Meldingen blir taggen under navnet; uten melding ingen tag.
+                          .map((t) => ({ ...t, badge: t.message || undefined }))}
+                        overlineFor={(tx) => {
+                          const frequency = section.rows.find((t) => t.id === tx.id)?.frequency;
+                          return `Neste trekk ${tx.date}${frequency ? ` - ${frequency}` : ""}`;
+                        }}
+                        confirmedIds={noConfirmed}
+                        onConfirm={() => {}}
+                      />
+                    );
+                  })}
+              </div>
+            </section>
+          ))}
         </main>
       </div>
       <ToolsPanel

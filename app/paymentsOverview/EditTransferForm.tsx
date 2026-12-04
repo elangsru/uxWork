@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Autocomplete, DatePicker, FormStatus, Icon, Input, InputMasked, List, Textarea } from "@dnb/eufemia/components";
 import { P } from "@dnb/eufemia/elements";
-import { funds_medium, investment_account_medium, loan_medium, savings_account_medium, transfer_medium } from "@dnb/eufemia/icons";
+import { account_medium, funds_medium, investment_account_medium, loan_medium, savings_account_medium, transfer_medium } from "@dnb/eufemia/icons";
 
 import { fromAccountList, fromAccounts } from "../internationalPayment/paymentData";
 import type { Transaction } from "./data";
@@ -31,6 +31,7 @@ const toAccountList = [...fromAccountList, ...savingsAccountList];
 /** Samme ikoner som radene i oversikten (TransactionRow). */
 const transferIcons = {
   transfer: transfer_medium,
+  account: account_medium,
   loan: loan_medium,
   savings: savings_account_medium,
   investment: investment_account_medium,

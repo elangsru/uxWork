@@ -9,6 +9,7 @@ import useFastParam from "../shared/useFastParam";
 import RecurringFields, { defaultFrequency, frequencyLabel, type Frequency } from "../shared/RecurringFields";
 import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, DatePicker, InputMasked, Switch, Textarea } from "@dnb/eufemia/components";
 import { H1, P } from "@dnb/eufemia/elements";
+import { chevron_left } from "@dnb/eufemia/icons";
 
 // Overføring mellom egne kontoer. Samme oppbygning og feltstørrelser som
 // domesticPayment, men begge kontoene er brukerens egne.
@@ -265,7 +266,12 @@ export default function Transfer() {
                 minDate={transferDate}
               />
             )}
-            <Button variant="primary" text="Overfør" style={{ alignSelf: "flex-start" }} onClick={confirmTransfer} />
+            {/* Tilbake + Overfør, samme oppsett som på Betal utland. Tilbake går
+                til forrige side i historikken (oversikten eller Faste oppdrag). */}
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--spacing-small)" }}>
+              <Button variant="tertiary" text="Tilbake" icon={chevron_left} iconPosition="left" onClick={() => router.back()} />
+              <Button variant="primary" text="Overfør" onClick={confirmTransfer} />
+            </div>
           </div>
         </main>
       </div>

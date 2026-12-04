@@ -56,7 +56,9 @@ export default function RecurringFields({
         }}
       />
       <DatePicker
-        label="Sluttdato"
+        // DatePicker har ingen prop for valgfritt; samme mønster som
+        // «Melding (valgfritt)» på Overføring.
+        label="Sluttdato (valgfritt)"
         size="medium"
         showInput
         showResetButton

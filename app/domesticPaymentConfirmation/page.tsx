@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
 import { Avatar, Breadcrumb, Button, FormStatus, Icon, List, Switch } from "@dnb/eufemia/components";
 import FeedbackModule from "../shared/FeedbackModule";
-import { H1, H3, Hr, P } from "@dnb/eufemia/elements";
+import { H1, H2, Hr, P } from "@dnb/eufemia/elements";
 import { filter, close } from "@dnb/eufemia/icons";
 
 // Kvittering for innenlands betaling (Betal). Samme oppsett som kvitteringen
@@ -229,7 +229,7 @@ export default function DomesticPaymentConfirmation() {
 
           {/* Detaljer */}
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            <H3 style={{ margin: 0 }}>Detaljer</H3>
+            <H2 style={{ margin: 0 }}>Detaljer</H2>
             <div
               className="receipt-list"
               style={{
