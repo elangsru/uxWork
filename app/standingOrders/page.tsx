@@ -31,17 +31,17 @@ const sections: Section[] = [
     title: "Fast overføring mellom egne kontoer",
     rows: [
       // ASK-nummeret er det samme som Aksjesparekonto (ASK) har i Overføring-skjemaet.
-      { id: "fast-ask", ...relativeDate(20), recipient: "ASK 1503 61 47820", amountNok: 1500, accountKey: "lonnskonto", type: "overforing", icon: "investment", toAccount: "1503 61 47820", frequency: "Annenhver uke" },
+      { id: "fast-ask", ...relativeDate(20), recipient: "ASK 1503.61.47820", amountNok: 1500, accountKey: "lonnskonto", type: "overforing", icon: "investment", toAccount: "1503 61 47820", frequency: "Annenhver uke" },
       // Intro-kontoene (barnas kontoer). Kontonumre, beløp og frekvens er demodata.
-      { id: "fast-intro-aksel", ...relativeDate(3), recipient: "Intro Aksel 1503 84 20517", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20517", message: "Ukelønn", frequency: "Ukentlig" },
-      { id: "fast-intro-erika", ...relativeDate(3), recipient: "Intro Erika 1503 84 20568", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20568", message: "Ukelønn", frequency: "Ukentlig" },
+      { id: "fast-intro-aksel", ...relativeDate(3), recipient: "Intro Aksel 1503.84.20517", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20517", message: "Ukelønn", frequency: "Ukentlig" },
+      { id: "fast-intro-erika", ...relativeDate(3), recipient: "Intro Erika 1503.84.20568", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20568", message: "Ukelønn", frequency: "Ukentlig" },
     ],
   },
   {
     key: "betaling",
     title: "Fast betaling",
     rows: [
-      { id: "fast-kim-olsen", ...relativeDate(6), recipient: "Kim Olsen 1206 33 45871", amountNok: 500, accountKey: "felleskonto", type: "betaling", avatarKind: "person", toAccount: "1206 33 45871", message: "Husleia", frequency: "Månedlig" },
+      { id: "fast-kim-olsen", ...relativeDate(6), recipient: "Kim Olsen 1206.33.45871", amountNok: 500, accountKey: "felleskonto", type: "betaling", avatarKind: "person", toAccount: "1206 33 45871", message: "Husleia", frequency: "Månedlig" },
     ],
   },
   {
@@ -60,7 +60,9 @@ const sections: Section[] = [
       ),
     },
     rows: [
-      { id: "fast-ny-bil", ...relativeDate(11), recipient: "Ny bil 1503 72 91346", amountNok: 2000, accountKey: "lonnskonto", type: "overforing", icon: "savings", toAccount: "1503 72 91346", frequency: "Månedlig" },
+      { id: "fast-ny-bil", ...relativeDate(11), recipient: "Ny bil 1503.72.91346", amountNok: 2000, accountKey: "lonnskonto", type: "overforing", icon: "goal", toAccount: "1503 72 91346", frequency: "Månedlig" },
+      // Kontonummer og dato er demodata.
+      { id: "fast-buffer", ...relativeDate(11), recipient: "Buffer 1503.72.91389", amountNok: 500, accountKey: "lonnskonto", type: "overforing", icon: "goal", toAccount: "1503 72 91389", frequency: "Månedlig" },
     ],
   },
 ];

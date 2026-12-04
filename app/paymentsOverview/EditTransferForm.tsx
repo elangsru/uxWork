@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Autocomplete, DatePicker, FormStatus, Icon, Input, InputMasked, List, Textarea } from "@dnb/eufemia/components";
 import { P } from "@dnb/eufemia/elements";
-import { account_medium, funds_medium, investment_account_medium, loan_medium, savings_account_medium, transfer_medium } from "@dnb/eufemia/icons";
+import { account_medium, funds_medium, goal_medium, investment_account_medium, loan_medium, savings_account_medium, transfer_medium } from "@dnb/eufemia/icons";
 
 import { fromAccountList, fromAccounts } from "../internationalPayment/paymentData";
 import type { Transaction } from "./data";
@@ -32,6 +32,7 @@ const toAccountList = [...fromAccountList, ...savingsAccountList];
 const transferIcons = {
   transfer: transfer_medium,
   account: account_medium,
+  goal: goal_medium,
   loan: loan_medium,
   savings: savings_account_medium,
   investment: investment_account_medium,

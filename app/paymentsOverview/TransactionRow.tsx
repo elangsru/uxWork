@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { SubmitIndicator } from "@dnb/eufemia/extensions/forms/Form";
 import { Anchor, Avatar, Badge, Button, CountryFlag, Flex, FormStatus, Icon, List } from "@dnb/eufemia/components";
 import { Span } from "@dnb/eufemia/elements";
-import { account_medium, funds_medium, investment_account_medium, loan_medium, office_buildings, savings_account_medium, transfer_medium } from "@dnb/eufemia/icons";
+import { account_medium, funds_medium, goal_medium, investment_account_medium, loan_medium, office_buildings, savings_account_medium, transfer_medium } from "@dnb/eufemia/icons";
 
 import type { ButtonClickEvent } from "@dnb/eufemia/components/button/types";
 
@@ -171,7 +171,7 @@ export default function TransactionRow({
   } else if (avatarNode) {
     startNode = avatarNode;
   } else if (tx.icon) {
-    startNode = <Icon icon={{ transfer: transfer_medium, account: account_medium, loan: loan_medium, savings: savings_account_medium, investment: investment_account_medium, funds: funds_medium }[tx.icon]} />;
+    startNode = <Icon icon={{ transfer: transfer_medium, account: account_medium, goal: goal_medium, loan: loan_medium, savings: savings_account_medium, investment: investment_account_medium, funds: funds_medium }[tx.icon]} />;
   }
 
   // Beløpsteksten utledes av amountNok, slik at tallet som regnes med og teksten
