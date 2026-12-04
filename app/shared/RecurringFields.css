@@ -1,0 +1,5 @@
+/* Frekvensnedtrekket er bredere enn Dropdowns standard, som på skissen, så det
+   lengste valget («Annenhver måned») får god plass. */
+.recurring-frequency.dnb-dropdown {
+  --dropdown-width: 21rem;
+}

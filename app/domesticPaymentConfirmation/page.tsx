@@ -26,6 +26,9 @@ export default function DomesticPaymentConfirmation() {
   const [toNumber, setToNumber] = useState("");
   const [amount, setAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState("");
+  const [recurring, setRecurring] = useState(false);
+  const [frequency, setFrequency] = useState("");
+  const [endDate, setEndDate] = useState("");
   // Tilfeldig transaksjons-ID på 10 tegn (store bokstaver og tall). Lages på
   // klienten etter mount, så server og klient ikke får ulik verdi.
   const [transactionId, setTransactionId] = useState("");
@@ -46,6 +49,9 @@ export default function DomesticPaymentConfirmation() {
     setToNumber(sessionStorage.getItem("domesticToNumber") ?? "");
     setAmount(sessionStorage.getItem("domesticAmount") ?? "");
     setPaymentDate(sessionStorage.getItem("domesticPaymentDate") ?? "");
+    setRecurring(sessionStorage.getItem("domesticRecurring") === "true");
+    setFrequency(sessionStorage.getItem("domesticFrequency") ?? "");
+    setEndDate(sessionStorage.getItem("domesticEndDate") ?? "");
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     setTransactionId(Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join(""));
     setHydrated(true);
@@ -234,7 +240,7 @@ export default function DomesticPaymentConfirmation() {
             >
               <List.Container striped>
                 <List.Item.Basic>
-                  <List.Cell.Title>Dato</List.Cell.Title>
+                  <List.Cell.Title>{recurring ? "Startdato" : "Dato"}</List.Cell.Title>
                   <List.Cell.End>{fmtDate(paymentDate)}</List.Cell.End>
                   {/* «Show date info» i Configurations: infoboks venstrestilt under
                       raden. Simulerer at valgt dato var helg/helligdag; datoen
@@ -248,6 +254,21 @@ export default function DomesticPaymentConfirmation() {
                     </List.Cell.Footer>
                   )}
                 </List.Item.Basic>
+                {/* Sluttdato i liten grå tekst under frekvensen, samme mønster som
+                    kontonummeret under kontonavnet. */}
+                {recurring && (
+                  <List.Item.Basic>
+                    <List.Cell.Title>Fast betaling</List.Cell.Title>
+                    <List.Cell.End>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", lineHeight: 1.3 }}>
+                        <span>{frequency || "Ja"}</span>
+                        <span style={{ color: "var(--token-color-text-neutral-alternative)", fontSize: "var(--font-size-small)", fontWeight: "var(--font-weight-regular)" }}>
+                          {endDate ? `Sluttdato ${fmtDate(endDate)}` : "Ingen sluttdato"}
+                        </span>
+                      </div>
+                    </List.Cell.End>
+                  </List.Item.Basic>
+                )}
                 <List.Item.Basic>
                   <List.Cell.Title>Betalt fra</List.Cell.Title>
                   <List.Cell.End>

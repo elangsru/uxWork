@@ -3,7 +3,11 @@
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Theme from "@dnb/eufemia/shared/Theme";
-import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, Checkbox, DatePicker, InputMasked, Textarea } from "@dnb/eufemia/components";
+import ToolsPanel from "../paymentsOverview/ToolsPanel";
+import useSessionFlag from "../shared/useSessionFlag";
+import useFastParam from "../shared/useFastParam";
+import RecurringFields, { defaultFrequency, frequencyLabel, type Frequency } from "../shared/RecurringFields";
+import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, DatePicker, InputMasked, Switch, Textarea } from "@dnb/eufemia/components";
 import { H1, P } from "@dnb/eufemia/elements";
 
 // Overføring mellom egne kontoer. Samme oppbygning og feltstørrelser som
@@ -67,12 +71,20 @@ const todayIso = () => {
 };
 
 export default function Transfer() {
+  // Tools-menyen (oppe til høyre): dark mode, samme som på de andre sidene.
+  const [darkMode, setDarkMode] = useSessionFlag("darkMode");
+  const [toolsOpen, setToolsOpen] = useSessionFlag("toolsOpen");
   const router = useRouter();
   const [fromKey, setFromKey] = useState<string>(ownAccounts[0].number);
   const [toKey, setToKey] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
-  const [recurring, setRecurring] = useState(false);
+  // Står på når siden åpnes fra Faste oppdrag (?fast=1), til brukeren endrer den.
+  const fastFromUrl = useFastParam();
+  const [pickedRecurring, setRecurring] = useState<boolean | undefined>(undefined);
+  const recurring = pickedRecurring ?? fastFromUrl;
+  const [frequency, setFrequency] = useState<Frequency>(defaultFrequency);
+  const [endDate, setEndDate] = useState<string | undefined>(undefined);
   const today = useSyncExternalStore(subscribeNoop, todayIso, () => undefined);
   const [pickedDate, setPickedDate] = useState<string | undefined>(undefined);
   const transferDate = pickedDate ?? today;
@@ -94,11 +106,13 @@ export default function Transfer() {
     sessionStorage.setItem("transferMessage", message);
     sessionStorage.setItem("transferPaymentDate", transferDate ?? "");
     sessionStorage.setItem("transferRecurring", String(recurring));
+    sessionStorage.setItem("transferFrequency", recurring ? frequencyLabel(frequency) : "");
+    sessionStorage.setItem("transferEndDate", recurring ? endDate ?? "" : "");
     router.push("/transferConfirmation");
   }
 
   return (
-    <Theme colorScheme="light">
+    <Theme colorScheme={darkMode ? "dark" : "light"}>
       {/* Toppfelt med brødsmulesti, samme oppsett og sti som på domesticPayment */}
       <div style={{
         background: "var(--token-color-background-page-background, var(--token-color-background-neutral))",
@@ -220,25 +234,46 @@ export default function Transfer() {
                 {messageMaxLength - message.length} av {messageMaxLength} tegn gjenstår.
               </P>
             </div>
-            <DatePicker
-              label="Overføringsdato"
-              size="medium"
-              showInput
-              date={transferDate}
-              onChange={({ date }) => {
-                if (date) setPickedDate(date);
-              }}
-            />
-            <Checkbox
-              label="Fast overføring"
-              size="medium"
-              checked={recurring}
-              onChange={({ checked }) => setRecurring(checked)}
-            />
+            {/* Datofeltet med bryteren for fast overføring til høyre. Bryteren
+                sentreres mot selve feltet (medium = 2.5rem), ikke mot etiketten. */}
+            <div style={{ display: "flex", alignItems: "flex-end", flexWrap: "wrap", gap: "var(--spacing-large)" }}>
+              <DatePicker
+                label={recurring ? "Startdato" : "Overføringsdato"}
+                size="medium"
+                showInput
+                date={transferDate}
+                onChange={({ date }) => {
+                  if (date) setPickedDate(date);
+                }}
+              />
+              <div style={{ height: "2.5rem", display: "flex", alignItems: "center" }}>
+                <Switch
+                  label="Fast overføring"
+                  labelPosition="right"
+                  checked={recurring}
+                  onChange={({ checked }) => setRecurring(checked)}
+                />
+              </div>
+            </div>
+            {recurring && (
+              <RecurringFields
+                frequencyLabel="Overføringen skal skje"
+                frequency={frequency}
+                onFrequencyChange={setFrequency}
+                endDate={endDate}
+                onEndDateChange={setEndDate}
+                minDate={transferDate}
+              />
+            )}
             <Button variant="primary" text="Overfør" style={{ alignSelf: "flex-start" }} onClick={confirmTransfer} />
           </div>
         </main>
       </div>
+      <ToolsPanel
+        open={toolsOpen}
+        onOpenChange={setToolsOpen}
+        toggles={[{ label: "Dark mode", checked: darkMode, onChange: setDarkMode }]}
+      />
     </Theme>
   );
 }

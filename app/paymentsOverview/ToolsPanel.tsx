@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Button, Dropdown, Switch } from "@dnb/eufemia/components";
 import { P } from "@dnb/eufemia/elements";
 import { close, filter, reset } from "@dnb/eufemia/icons";
+import "./ToolsPanel.css";
 
 export type ToolsToggle = {
   label: string;

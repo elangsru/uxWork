@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Theme from "@dnb/eufemia/shared/Theme";
-import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, DatePicker, FormLabel, Input, InputMasked, Textarea } from "@dnb/eufemia/components";
+import ToolsPanel from "../paymentsOverview/ToolsPanel";
+import useSessionFlag from "../shared/useSessionFlag";
+import useFastParam from "../shared/useFastParam";
+import RecurringFields, { defaultFrequency, frequencyLabel, type Frequency } from "../shared/RecurringFields";
+import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, DatePicker, FormLabel, Input, InputMasked, Switch, Textarea } from "@dnb/eufemia/components";
 // HelpButtonInline eksporteres ikke fra pakkeroten — må dyp-importeres,
 // samme som på internationalPayment.
 import HelpButtonInline, { HelpButtonInlineContent } from "@dnb/eufemia/components/help-button/HelpButtonInline";
@@ -49,12 +53,21 @@ const fromAccountHelp = {
 const messageMaxLength = 70;
 
 export default function DomesticPayment() {
+  // Tools-menyen (oppe til høyre): dark mode, samme som på de andre sidene.
+  const [darkMode, setDarkMode] = useSessionFlag("darkMode");
+  const [toolsOpen, setToolsOpen] = useSessionFlag("toolsOpen");
   const router = useRouter();
   const [selectedFromKey, setSelectedFromKey] = useState<string | null>(null);
   const [selectedToKey, setSelectedToKey] = useState<string | null>(null);
   const [recipientName, setRecipientName] = useState("");
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
+  // Står på når siden åpnes fra Faste oppdrag (?fast=1), til brukeren endrer den.
+  const fastFromUrl = useFastParam();
+  const [pickedRecurring, setRecurring] = useState<boolean | undefined>(undefined);
+  const recurring = pickedRecurring ?? fastFromUrl;
+  const [frequency, setFrequency] = useState<Frequency>(defaultFrequency);
+  const [endDate, setEndDate] = useState<string | undefined>(undefined);
   // Settes etter mount, ikke under render — ellers kan server og klient
   // regne ut ulik dato og gi hydration mismatch.
   const [paymentDate, setPaymentDate] = useState<string | undefined>(undefined);
@@ -75,11 +88,14 @@ export default function DomesticPayment() {
     sessionStorage.setItem("domesticAmount", amount);
     sessionStorage.setItem("domesticMessage", message);
     sessionStorage.setItem("domesticPaymentDate", paymentDate ?? "");
+    sessionStorage.setItem("domesticRecurring", String(recurring));
+    sessionStorage.setItem("domesticFrequency", recurring ? frequencyLabel(frequency) : "");
+    sessionStorage.setItem("domesticEndDate", recurring ? endDate ?? "" : "");
     router.push("/domesticPaymentConfirmation");
   }
 
   return (
-    <Theme colorScheme="light">
+    <Theme colorScheme={darkMode ? "dark" : "light"}>
       {/* Toppfelt med brødsmulesti, samme oppsett som på internationalPayment */}
       <div style={{
         background: "var(--token-color-background-page-background, var(--token-color-background-neutral))",
@@ -219,19 +235,46 @@ export default function DomesticPayment() {
                 {messageMaxLength - message.length} av {messageMaxLength} tegn gjenstår.
               </P>
             </div>
-            <DatePicker
-              label="Betalingsdato"
-              size="medium"
-              showInput
-              date={paymentDate}
-              onChange={({ date }) => {
-                if (date) setPaymentDate(date);
-              }}
-            />
+            {/* Datofeltet med bryteren for fast betaling til høyre. Bryteren
+                sentreres mot selve feltet (medium = 2.5rem), ikke mot etiketten. */}
+            <div style={{ display: "flex", alignItems: "flex-end", flexWrap: "wrap", gap: "var(--spacing-large)" }}>
+              <DatePicker
+                label={recurring ? "Startdato" : "Betalingsdato"}
+                size="medium"
+                showInput
+                date={paymentDate}
+                onChange={({ date }) => {
+                  if (date) setPaymentDate(date);
+                }}
+              />
+              <div style={{ height: "2.5rem", display: "flex", alignItems: "center" }}>
+                <Switch
+                  label="Fast betaling"
+                  labelPosition="right"
+                  checked={recurring}
+                  onChange={({ checked }) => setRecurring(checked)}
+                />
+              </div>
+            </div>
+            {recurring && (
+              <RecurringFields
+                frequencyLabel="Betalingen skal skje"
+                frequency={frequency}
+                onFrequencyChange={setFrequency}
+                endDate={endDate}
+                onEndDateChange={setEndDate}
+                minDate={paymentDate}
+              />
+            )}
             <Button variant="primary" text="Bekreft betaling" style={{ alignSelf: "flex-start" }} onClick={confirmPayment} />
           </div>
         </div>
       </div>
+      <ToolsPanel
+        open={toolsOpen}
+        onOpenChange={setToolsOpen}
+        toggles={[{ label: "Dark mode", checked: darkMode, onChange: setDarkMode }]}
+      />
     </Theme>
   );
 }
