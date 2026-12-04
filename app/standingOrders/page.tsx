@@ -67,6 +67,26 @@ const sections: Section[] = [
   },
 ];
 
+/** Dager fra i dag til neste gang det er `day`. i måneden (i dag teller med). */
+function daysUntilDayOfMonth(day: number): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const next = new Date(today.getFullYear(), today.getMonth(), day);
+  if (next < today) next.setMonth(next.getMonth() + 1);
+  return Math.round((next.getTime() - today.getTime()) / 86_400_000);
+}
+
+// Siste seksjon, bare når «Show savings agreement fund» er på i Configurations.
+// Månedlig trekk den 12. Beløp er demodata.
+const fundSection: Section = {
+  key: "fond",
+  title: "Spareavtaler i fond",
+  rows: [
+    { id: "fast-fond-europa", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", type: "overforing", icon: "funds", message: "ASK", frequency: "Månedlig" },
+    { id: "fast-fond-teknologi", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", type: "overforing", icon: "funds", message: "Generell Fondssparing", frequency: "Månedlig" },
+  ],
+};
+
 // Ingen godkjenning av faste oppdrag, men GroupCard krever settet.
 const noConfirmed = new Set<string>();
 
@@ -74,6 +94,13 @@ export default function StandingOrders() {
   // Tools-menyen (oppe til høyre): dark mode, samme som på de andre sidene.
   const [darkMode, setDarkMode] = useSessionFlag("darkMode");
   const [toolsOpen, setToolsOpen] = useSessionFlag("toolsOpen");
+  const [showFundSavings, setShowFundSavings] = useSessionFlag("showSavingsAgreementFund");
+  // Sparemål vises som standard; bryteren skjuler seksjonen.
+  const [showSavingsGoals, setShowSavingsGoals] = useSessionFlag("showSavingsGoals", true);
+  const visibleSections = [
+    ...sections.filter((s) => s.key !== "sparemal" || showSavingsGoals),
+    ...(showFundSavings ? [fundSection] : []),
+  ];
   // Alle grupper åpne som standard, som på Betalingsoversikt. Nøkkelen er
   // seksjon + konto, så samme konto kan lukkes i én seksjon uten de andre.
   const [closed, setClosed] = useState<Record<string, boolean>>({});
@@ -152,7 +179,7 @@ export default function StandingOrders() {
 
           {/* Én seksjon per type oppdrag. Inni seksjonen én gruppe per konto
               som har oppdrag, samme rekkefølge som på Betalingsoversikt. */}
-          {sections.map((section) => (
+          {visibleSections.map((section) => (
             <section key={section.key} style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-small)" }}>
               {section.help ? (
                 <div>
@@ -200,7 +227,11 @@ export default function StandingOrders() {
       <ToolsPanel
         open={toolsOpen}
         onOpenChange={setToolsOpen}
-        toggles={[{ label: "Dark mode", checked: darkMode, onChange: setDarkMode }]}
+        toggles={[
+          { label: "Show savings goals", checked: showSavingsGoals, onChange: setShowSavingsGoals },
+          { label: "Show savings agreement fund", checked: showFundSavings, onChange: setShowFundSavings },
+          { label: "Dark mode", checked: darkMode, onChange: setDarkMode },
+        ]}
       />
     </Theme>
   );
