@@ -51,7 +51,7 @@ const sections: Section[] = [
     help: {
       content: (
         <>
-          Sparemål vises i denne oversikten siden du har satt opp spareregel Fast overføring. Gå til{" "}
+          Sparemål vises i denne oversikten siden du har satt opp spareregel. Gå til{" "}
           <Anchor href="https://www.dnb.no/segp/apps/nbp/sparemal?segment=segp#/" target="_blank" rel="noopener noreferrer">
             sparemålsiden
           </Anchor>{" "}
