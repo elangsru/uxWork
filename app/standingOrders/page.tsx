@@ -11,7 +11,7 @@ import HelpButtonInline, { HelpButtonInlineContent } from "@dnb/eufemia/componen
 import { H1, H2, P } from "@dnb/eufemia/elements";
 import { pay_from, transfer } from "@dnb/eufemia/icons";
 import GroupCard from "../paymentsOverview/GroupCard";
-import { accountDetails, accountKeys, relativeDate, type Transaction } from "../paymentsOverview/data";
+import { accountDetails, relativeDate, type Transaction } from "../paymentsOverview/data";
 // Gruppekortene (GroupCard) og radene er stylet her.
 import "../paymentsOverview/paymentsOverview.css";
 
@@ -22,7 +22,13 @@ import "../paymentsOverview/paymentsOverview.css";
 // Overlinjen over navnet viser neste trekk og frekvens («Neste trekk 7. desember
 // 2026 - Ukentlig»). Meldingen brukeren har skrevet inn vises som tag under
 // navnet (samme badge som «eFaktura» på Betalingsoversikt); uten melding ingen tag.
-type StandingOrder = Transaction & { frequency: string };
+// `from` overstyrer kontoen raden trekkes fra, for kontoer som ikke finnes i
+// Betalingsoversikt-dataene (f.eks. ASK). Kortene grupperes på denne kontoen.
+type FromAccount = { name: string; number: string };
+type StandingOrder = Transaction & { frequency: string; from?: FromAccount };
+
+const askAccount: FromAccount = { name: "ASK", number: "1503.61.47820" };
+const fromAccountOf = (t: StandingOrder): FromAccount => t.from ?? accountDetails[t.accountKey];
 type Section = { key: string; title: string; rows: StandingOrder[]; help?: { content: React.ReactNode } };
 
 const sections: Section[] = [
@@ -77,12 +83,13 @@ function daysUntilDayOfMonth(day: number): number {
 }
 
 // Siste seksjon, bare når «Show savings agreement fund» er på i Configurations.
-// Månedlig trekk den 12. Beløp er demodata.
+// Månedlig trekk den 12. Beløp er demodata. Delt i to kort: ASK-fondet trekkes
+// fra ASK-kontoen, generell fondssparing fra Lønnskonto.
 const fundSection: Section = {
   key: "fond",
   title: "Spareavtaler i fond",
   rows: [
-    { id: "fast-fond-europa", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", type: "overforing", icon: "funds", message: "ASK", frequency: "Månedlig" },
+    { id: "fast-fond-europa", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", message: "ASK", frequency: "Månedlig" },
     { id: "fast-fond-teknologi", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", type: "overforing", icon: "funds", message: "Generell Fondssparing", frequency: "Månedlig" },
   ],
 };
@@ -195,11 +202,11 @@ export default function StandingOrders() {
                 <H2 size="large">{section.title}</H2>
               )}
               <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-large)" }}>
-                {accountKeys
-                  .filter((key) => section.rows.some((t) => t.accountKey === key))
-                  .map((key) => {
-                    const acct = accountDetails[key];
-                    const groupKey = `${section.key}-${key}`;
+                {/* Ett kort per konto det trekkes fra, i den rekkefølgen
+                    kontoene først dukker opp i seksjonen. */}
+                {[...new Map(section.rows.map((t) => [fromAccountOf(t).number, fromAccountOf(t)])).values()]
+                  .map((acct) => {
+                    const groupKey = `${section.key}-${acct.number}`;
                     return (
                       <GroupCard
                         key={groupKey}
@@ -207,7 +214,7 @@ export default function StandingOrders() {
                         onToggle={() => toggle(groupKey)}
                         header={`Fra: ${acct.name} ${acct.number}`}
                         rows={section.rows
-                          .filter((t) => t.accountKey === key)
+                          .filter((t) => fromAccountOf(t).number === acct.number)
                           // Meldingen blir taggen under navnet; uten melding ingen tag.
                           .map((t) => ({ ...t, badge: t.message || undefined }))}
                         overlineFor={(tx) => {
