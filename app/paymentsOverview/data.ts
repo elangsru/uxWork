@@ -207,6 +207,8 @@ export interface Transaction {
   toAccount?: string;
   kid?: string;
   message?: string;
+  /** Tekstlinje rett under navnet (over badgen), f.eks. «Spareavtalenavn xxx». */
+  subline?: string;
 }
 
 export const transactions: Transaction[] = [

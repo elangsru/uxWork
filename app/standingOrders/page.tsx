@@ -19,15 +19,18 @@ import "../paymentsOverview/paymentsOverview.css";
 // fast betaling, sparemål). Innenfor hver seksjon brukes samme gruppekort som
 // «Til forfall» på Betalingsoversikt, gruppert på konto: kontonavn og nummer i
 // toppraden, uten saldo. Demodata, ikke koblet til oversikten.
-// Overlinjen over navnet viser neste trekk og frekvens («Neste trekk 7. desember
+// Overlinjen over navnet viser neste trekk og frekvens («Neste trekk: 7. desember
 // 2026 - Ukentlig»). Meldingen brukeren har skrevet inn vises som tag under
 // navnet (samme badge som «eFaktura» på Betalingsoversikt); uten melding ingen tag.
 // `from` overstyrer kontoen raden trekkes fra, for kontoer som ikke finnes i
 // Betalingsoversikt-dataene (f.eks. ASK). Kortene grupperes på denne kontoen.
-type FromAccount = { name: string; number: string };
+// `groupId` skiller kort med samme kontonavn og -nummer (f.eks. duplisert ASK-gruppe).
+type FromAccount = { name: string; number: string; groupId?: string };
 type StandingOrder = Transaction & { frequency: string; from?: FromAccount };
 
-const askAccount: FromAccount = { name: "ASK", number: "1503.61.47820" };
+const askAccount: FromAccount = { name: "ASK-delkonto", number: "xxx" };
+const lonnskontoAsk: FromAccount = { ...accountDetails.lonnskonto, groupId: "lonnskonto-ask" };
+const groupIdOf = (a: FromAccount) => a.groupId ?? a.number;
 const fromAccountOf = (t: StandingOrder): FromAccount => t.from ?? accountDetails[t.accountKey];
 type Section = { key: string; title: string; rows: StandingOrder[]; help?: { content: React.ReactNode } };
 
@@ -36,11 +39,11 @@ const sections: Section[] = [
     key: "overforing",
     title: "Fast overføring mellom egne kontoer",
     rows: [
-      // ASK-nummeret er det samme som Aksjesparekonto (ASK) har i Overføring-skjemaet.
-      { id: "fast-ask", ...relativeDate(20), recipient: "ASK 1503.61.47820", amountNok: 1500, accountKey: "lonnskonto", type: "overforing", icon: "investment", toAccount: "1503 61 47820", frequency: "Annenhver uke" },
       // Intro-kontoene (barnas kontoer). Kontonumre, beløp og frekvens er demodata.
       { id: "fast-intro-aksel", ...relativeDate(3), recipient: "Intro Aksel 1503.84.20517", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20517", message: "Ukelønn", frequency: "Ukentlig" },
       { id: "fast-intro-erika", ...relativeDate(3), recipient: "Intro Erika 1503.84.20568", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20568", message: "Ukelønn", frequency: "Ukentlig" },
+      // Kontonummer, dato og frekvens er demodata.
+      { id: "fast-sparing-ferie", ...relativeDate(15), recipient: "Sparekonto 1503.84.20591", amountNok: 700, accountKey: "lonnskonto", type: "overforing", icon: "savings", toAccount: "1503 84 20591", message: "Feriesparing 2027", frequency: "Månedlig" },
     ],
   },
   {
@@ -66,9 +69,9 @@ const sections: Section[] = [
       ),
     },
     rows: [
-      { id: "fast-ny-bil", ...relativeDate(11), recipient: "Ny bil 1503.72.91346", amountNok: 2000, accountKey: "lonnskonto", type: "overforing", icon: "goal", toAccount: "1503 72 91346", frequency: "Månedlig" },
+      { id: "fast-ny-bil", ...relativeDate(11), recipient: "Ny bil", amountNok: 2000, accountKey: "lonnskonto", type: "overforing", icon: "goal", toAccount: "1503 72 91346", frequency: "Månedlig" },
       // Kontonummer og dato er demodata.
-      { id: "fast-buffer", ...relativeDate(11), recipient: "Buffer 1503.72.91389", amountNok: 500, accountKey: "lonnskonto", type: "overforing", icon: "goal", toAccount: "1503 72 91389", frequency: "Månedlig" },
+      { id: "fast-buffer", ...relativeDate(11), recipient: "Buffer", amountNok: 500, accountKey: "lonnskonto", type: "overforing", icon: "goal", toAccount: "1503 72 91389", frequency: "Månedlig" },
     ],
   },
 ];
@@ -83,14 +86,16 @@ function daysUntilDayOfMonth(day: number): number {
 }
 
 // Siste seksjon, bare når «Show savings agreement fund» er på i Configurations.
-// Månedlig trekk den 12. Beløp er demodata. Delt i to kort: ASK-fondet trekkes
-// fra ASK-kontoen, generell fondssparing fra Lønnskonto.
+// Månedlig trekk den 12. Beløp er demodata. Tre kort: ASK-delkonto (Europa Index
+// og Teknologi), Lønnskonto (Europa Index, Plasseringskonto ASK) og Lønnskonto (Teknologi, Plasseringskonto Generell).
 const fundSection: Section = {
   key: "fond",
   title: "Spareavtaler i fond",
   rows: [
-    { id: "fast-fond-europa", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", message: "ASK", frequency: "Månedlig" },
-    { id: "fast-fond-teknologi", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", type: "overforing", icon: "funds", message: "Generell Fondssparing", frequency: "Månedlig" },
+    { id: "fast-fond-europa", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Spareavtalenavn xxx", message: "Plasseringskonto ASK", frequency: "Månedlig" },
+    { id: "fast-fond-teknologi-ask", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Spareavtalenavn xxx", message: "Plasseringskonto ASK", frequency: "Månedlig" },
+    { id: "fast-fond-europa-2", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: lonnskontoAsk, type: "overforing", icon: "funds", message: "Plasseringskonto ASK", frequency: "Månedlig" },
+    { id: "fast-fond-teknologi", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", type: "overforing", icon: "funds", message: "Plasseringskonto Generell", frequency: "Månedlig" },
   ],
 };
 
@@ -168,7 +173,7 @@ export default function StandingOrders() {
           <div>
             <H1 size="x-large" bottom="x-small">Faste oppdrag</H1>
             <P>
-              Oversikt over dine faste overføringer og betalinger. Listen inkluderer også dine sparemål dersom du
+              Oversikt over dine faste overføringer og betalinger. Listen inkluderer også dine sparemål eller spareavtaler i fond dersom du
               har satt opp dette. Du har fortsatt tilgang til{" "}
               <Anchor href="#" target="_blank" rel="noopener noreferrer" noLaunchIcon>
                 gammel løsning
@@ -204,9 +209,9 @@ export default function StandingOrders() {
               <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-large)" }}>
                 {/* Ett kort per konto det trekkes fra, i den rekkefølgen
                     kontoene først dukker opp i seksjonen. */}
-                {[...new Map(section.rows.map((t) => [fromAccountOf(t).number, fromAccountOf(t)])).values()]
+                {[...new Map(section.rows.map((t) => [groupIdOf(fromAccountOf(t)), fromAccountOf(t)])).values()]
                   .map((acct) => {
-                    const groupKey = `${section.key}-${acct.number}`;
+                    const groupKey = `${section.key}-${groupIdOf(acct)}`;
                     return (
                       <GroupCard
                         key={groupKey}
@@ -214,12 +219,12 @@ export default function StandingOrders() {
                         onToggle={() => toggle(groupKey)}
                         header={`Fra: ${acct.name} ${acct.number}`}
                         rows={section.rows
-                          .filter((t) => fromAccountOf(t).number === acct.number)
+                          .filter((t) => groupIdOf(fromAccountOf(t)) === groupIdOf(acct))
                           // Meldingen blir taggen under navnet; uten melding ingen tag.
                           .map((t) => ({ ...t, badge: t.message || undefined }))}
                         overlineFor={(tx) => {
                           const frequency = section.rows.find((t) => t.id === tx.id)?.frequency;
-                          return `Neste trekk ${tx.date}${frequency ? ` - ${frequency}` : ""}`;
+                          return `Neste trekk: ${tx.date}${frequency ? ` - ${frequency}` : ""}`;
                         }}
                         confirmedIds={noConfirmed}
                         onConfirm={() => {}}
