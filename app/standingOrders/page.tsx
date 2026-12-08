@@ -32,25 +32,32 @@ const askAccount: FromAccount = { name: "ASK-delkonto", number: "xxx" };
 const lonnskontoAsk: FromAccount = { ...accountDetails.lonnskonto, groupId: "lonnskonto-ask" };
 const groupIdOf = (a: FromAccount) => a.groupId ?? a.number;
 const fromAccountOf = (t: StandingOrder): FromAccount => t.from ?? accountDetails[t.accountKey];
-type Section = { key: string; title: string; rows: StandingOrder[]; help?: { content: React.ReactNode } };
+// `showAccountNumbers`: seksjonen kan vise mottakerens kontonummer under navnet når
+// «Show TO account number» er på. Sparemål og fond aldri. Frakontoen i «Fra:»-toppen
+// viser alltid nummeret.
+type Section = { key: string; title: string; rows: StandingOrder[]; help?: { content: React.ReactNode }; showAccountNumbers?: boolean };
+/** Kontonummer med punktum, som i resten av løsningen (1503.84.20517). */
+const dotted = (n: string) => n.replace(/ /g, ".");
 
 const sections: Section[] = [
   {
     key: "overforing",
     title: "Fast overføring mellom egne kontoer",
+    showAccountNumbers: true,
     rows: [
       // Intro-kontoene (barnas kontoer). Kontonumre, beløp og frekvens er demodata.
-      { id: "fast-intro-aksel", ...relativeDate(3), recipient: "Intro Aksel 1503.84.20517", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20517", message: "Ukelønn", frequency: "Ukentlig" },
-      { id: "fast-intro-erika", ...relativeDate(3), recipient: "Intro Erika 1503.84.20568", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20568", message: "Ukelønn", frequency: "Ukentlig" },
+      { id: "fast-intro-aksel", ...relativeDate(3), recipient: "Intro Aksel", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20517", message: "Ukelønn", frequency: "Ukentlig" },
+      { id: "fast-intro-erika", ...relativeDate(3), recipient: "Intro Erika", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20568", message: "Ukelønn", frequency: "Ukentlig" },
       // Kontonummer, dato og frekvens er demodata.
-      { id: "fast-sparing-ferie", ...relativeDate(15), recipient: "Sparekonto 1503.84.20591", amountNok: 700, accountKey: "lonnskonto", type: "overforing", icon: "savings", toAccount: "1503 84 20591", message: "Feriesparing 2027", frequency: "Månedlig" },
+      { id: "fast-sparing-ferie", ...relativeDate(15), recipient: "Sparekonto", amountNok: 700, accountKey: "lonnskonto", type: "overforing", icon: "savings", toAccount: "1503 84 20591", message: "Feriesparing 2027", frequency: "Månedlig" },
     ],
   },
   {
     key: "betaling",
     title: "Fast betaling",
+    showAccountNumbers: true,
     rows: [
-      { id: "fast-kim-olsen", ...relativeDate(6), recipient: "Kim Olsen 1206.33.45871", amountNok: 500, accountKey: "felleskonto", type: "betaling", avatarKind: "person", toAccount: "1206 33 45871", message: "Husleia", frequency: "Månedlig" },
+      { id: "fast-kim-olsen", ...relativeDate(6), recipient: "Kim Olsen", amountNok: 500, accountKey: "felleskonto", type: "betaling", avatarKind: "person", toAccount: "1206 33 45871", message: "Husleia", frequency: "Månedlig" },
     ],
   },
   {
@@ -86,16 +93,17 @@ function daysUntilDayOfMonth(day: number): number {
 }
 
 // Siste seksjon, bare når «Show savings agreement fund» er på i Configurations.
+// Plasseringskonto står som tekst under fondsnavnet; spareavtalenavnet er taggen.
 // Månedlig trekk den 12. Beløp er demodata. Tre kort: ASK-delkonto (Europa Index
 // og Teknologi), Lønnskonto (Europa Index, Plasseringskonto ASK) og Lønnskonto (Teknologi, Plasseringskonto Generell).
 const fundSection: Section = {
   key: "fond",
   title: "Spareavtaler i fond",
   rows: [
-    { id: "fast-fond-europa", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Spareavtalenavn xxx", message: "Plasseringskonto ASK", frequency: "Månedlig" },
-    { id: "fast-fond-teknologi-ask", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Spareavtalenavn xxx", message: "Plasseringskonto ASK", frequency: "Månedlig" },
-    { id: "fast-fond-europa-2", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: lonnskontoAsk, type: "overforing", icon: "funds", message: "Plasseringskonto ASK", frequency: "Månedlig" },
-    { id: "fast-fond-teknologi", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", type: "overforing", icon: "funds", message: "Plasseringskonto Generell", frequency: "Månedlig" },
+    { id: "fast-fond-europa", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Spareavtalenavn xxx", frequency: "Månedlig" },
+    { id: "fast-fond-teknologi-ask", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Spareavtalenavn xxx", frequency: "Månedlig" },
+    { id: "fast-fond-europa-2", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: lonnskontoAsk, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", frequency: "Månedlig" },
+    { id: "fast-fond-teknologi", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", type: "overforing", icon: "funds", subline: "Plasseringskonto Generell", frequency: "Månedlig" },
   ],
 };
 
@@ -107,8 +115,12 @@ export default function StandingOrders() {
   const [darkMode, setDarkMode] = useSessionFlag("darkMode");
   const [toolsOpen, setToolsOpen] = useSessionFlag("toolsOpen");
   const [showFundSavings, setShowFundSavings] = useSessionFlag("showSavingsAgreementFund");
+  // Plasseringskonto under fondsnavnet; bryteren vises bare når fondseksjonen er på.
+  const [showPlacementAccount, setShowPlacementAccount] = useSessionFlag("showPlacementAccount", true);
   // Sparemål vises som standard; bryteren skjuler seksjonen.
   const [showSavingsGoals, setShowSavingsGoals] = useSessionFlag("showSavingsGoals", true);
+  // Kontonumre på fast overføring og fast betaling; av som standard.
+  const [showAccountNumber, setShowAccountNumber] = useSessionFlag("showAccountNumber");
   const visibleSections = [
     ...sections.filter((s) => s.key !== "sparemal" || showSavingsGoals),
     ...(showFundSavings ? [fundSection] : []),
@@ -212,6 +224,7 @@ export default function StandingOrders() {
                 {[...new Map(section.rows.map((t) => [groupIdOf(fromAccountOf(t)), fromAccountOf(t)])).values()]
                   .map((acct) => {
                     const groupKey = `${section.key}-${groupIdOf(acct)}`;
+                    const withNumbers = showAccountNumber && section.showAccountNumbers;
                     return (
                       <GroupCard
                         key={groupKey}
@@ -221,7 +234,15 @@ export default function StandingOrders() {
                         rows={section.rows
                           .filter((t) => groupIdOf(fromAccountOf(t)) === groupIdOf(acct))
                           // Meldingen blir taggen under navnet; uten melding ingen tag.
-                          .map((t) => ({ ...t, badge: t.message || undefined }))}
+                          .map((t) => ({
+                            ...t,
+                            // Kontonummeret som tekst under navnet, samme stil som plasseringskonto på fond.
+                            // Plasseringskonto på fond skjules når «Show plasseringskonto» er av.
+                            subline: withNumbers && t.toAccount
+                              ? dotted(t.toAccount)
+                              : section.key === "fond" && !showPlacementAccount ? undefined : t.subline,
+                            badge: t.message || undefined,
+                          }))}
                         overlineFor={(tx) => {
                           const frequency = section.rows.find((t) => t.id === tx.id)?.frequency;
                           return `Neste trekk: ${tx.date}${frequency ? ` - ${frequency}` : ""}`;
@@ -240,8 +261,12 @@ export default function StandingOrders() {
         open={toolsOpen}
         onOpenChange={setToolsOpen}
         toggles={[
+          { label: "Show TO account number", checked: showAccountNumber, onChange: setShowAccountNumber },
           { label: "Show savings goals", checked: showSavingsGoals, onChange: setShowSavingsGoals },
           { label: "Show savings agreement fund", checked: showFundSavings, onChange: setShowFundSavings },
+          ...(showFundSavings
+            ? [{ label: "Show plasseringskonto", checked: showPlacementAccount, onChange: setShowPlacementAccount }]
+            : []),
           { label: "Dark mode", checked: darkMode, onChange: setDarkMode },
         ]}
       />

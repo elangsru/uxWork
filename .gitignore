@@ -46,3 +46,4 @@ next-env.d.ts
 
 # Playwright MCP: logger, snapshots og skjermbilder fra nettlesertesting
 .playwright-mcp/
+.claude/settings.local.json

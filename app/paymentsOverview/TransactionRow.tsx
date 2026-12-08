@@ -198,7 +198,8 @@ export default function TransactionRow({
       <List.Cell.Title>
         <List.Cell.Title.Overline>{overline}</List.Cell.Title.Overline>
         {tx.recipient}
-        {tx.subline && <List.Cell.Title.Subline>{tx.subline}</List.Cell.Title.Subline>}
+        {/* variant="description": mindre (x-small) og dempet tekst. */}
+        {tx.subline && <List.Cell.Title.Subline variant="description">{tx.subline}</List.Cell.Title.Subline>}
         {/* Subline er laget for tekst og har ingen avstand; en 28 px badge
             havnet da rett under tittelen. xx-small (4 px) gir luft. */}
         {tx.badge && (
