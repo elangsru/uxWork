@@ -94,16 +94,15 @@ function daysUntilDayOfMonth(day: number): number {
 
 // Siste seksjon, bare når «Show savings agreement fund» er på i Configurations.
 // Plasseringskonto står som tekst under fondsnavnet; spareavtalenavnet er taggen.
-// Månedlig trekk den 12. Beløp er demodata. Tre kort: ASK-delkonto (Europa Index
-// og Teknologi), Lønnskonto (Europa Index, Plasseringskonto ASK) og Lønnskonto (Teknologi, Plasseringskonto Generell).
+// Månedlig trekk den 12. Beløp er demodata. To kort: ASK-delkonto (Europa Index
+// og Teknologi) og Lønnskonto (Europa Index, Plasseringskonto ASK).
 const fundSection: Section = {
   key: "fond",
   title: "Spareavtaler i fond",
   rows: [
-    { id: "fast-fond-europa", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Spareavtalenavn xxx", frequency: "Månedlig" },
-    { id: "fast-fond-teknologi-ask", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Spareavtalenavn xxx", frequency: "Månedlig" },
-    { id: "fast-fond-europa-2", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 200, accountKey: "lonnskonto", from: lonnskontoAsk, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Spareavtalenavn zzz", frequency: "Månedlig" },
-    { id: "fast-fond-teknologi", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "funds", subline: "Plasseringskonto Generell", message: "Spareavtalenavn zzz", frequency: "Månedlig" },
+    { id: "fast-fond-europa", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Konfirmasjon Olivia", frequency: "Månedlig" },
+    { id: "fast-fond-teknologi-ask", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Konfirmasjon Olivia", frequency: "Månedlig" },
+    { id: "fast-fond-europa-2", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 200, accountKey: "lonnskonto", from: lonnskontoAsk, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Småsparing ferie", frequency: "Månedlig" },
   ],
 };
 
