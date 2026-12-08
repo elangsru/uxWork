@@ -42,7 +42,8 @@ const dotted = (n: string) => n.replace(/ /g, ".");
 const sections: Section[] = [
   {
     key: "overforing",
-    title: "Fast overføring mellom egne kontoer",
+    title: "Fast overføring",
+    help: { content: <>Fast overføring mellom egne kontoer i DNB. Det kan være kontoer du selv eier eller som du disponerer.</> },
     showAccountNumbers: true,
     rows: [
       // Intro-kontoene (barnas kontoer). Kontonumre, beløp og frekvens er demodata.
@@ -55,6 +56,7 @@ const sections: Section[] = [
   {
     key: "betaling",
     title: "Fast betaling",
+    help: { content: <>Fast betaling er gjentakende betalinger som går til andre personer eller kontoer i andre banker.</> },
     showAccountNumbers: true,
     rows: [
       { id: "fast-kim-olsen", ...relativeDate(6), recipient: "Kim Olsen", amountNok: 500, accountKey: "felleskonto", type: "betaling", avatarKind: "person", toAccount: "1206 33 45871", message: "Husleia", frequency: "Månedlig" },
@@ -67,11 +69,11 @@ const sections: Section[] = [
     help: {
       content: (
         <>
-          Sparemål vises i denne oversikten siden du har satt opp spareregel. Gå til{" "}
+          Sparemål vises her dersom du har valgt spareregel Fast sparing, men administreres under{" "}
           <Anchor href="https://www.dnb.no/segp/apps/nbp/sparemal?segment=segp#/" target="_blank" rel="noopener noreferrer">
-            sparemålsiden
-          </Anchor>{" "}
-          for å endre regler.
+            Sparemål
+          </Anchor>
+          .
         </>
       ),
     },
@@ -95,14 +97,26 @@ function daysUntilDayOfMonth(day: number): number {
 // Siste seksjon, bare når «Show savings agreement fund» er på i Configurations.
 // Plasseringskonto står som tekst under fondsnavnet; spareavtalenavnet er taggen.
 // Månedlig trekk den 12. Beløp er demodata. To kort: ASK-delkonto (Europa Index
-// og Teknologi) og Lønnskonto (Europa Index, Plasseringskonto ASK).
+// og Teknologi) og Lønnskonto (Europa Index, Plasseringskonto Generell).
 const fundSection: Section = {
   key: "fond",
   title: "Spareavtaler i fond",
+  // «?» bak tittelen, samme utvidbare hjelpetekst som på Sparemål.
+  help: {
+    content: (
+      <>
+        Spareavtaler i fond vises her, men administreres under{" "}
+        <Anchor href="https://www.dnb.no/segp/apps/nbp/sds-funds/funds/savings-agreements" target="_blank" rel="noopener noreferrer">
+          Sparing og investering
+        </Anchor>
+        .
+      </>
+    ),
+  },
   rows: [
     { id: "fast-fond-europa", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Konfirmasjon Olivia", frequency: "Månedlig" },
     { id: "fast-fond-teknologi-ask", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Konfirmasjon Olivia", frequency: "Månedlig" },
-    { id: "fast-fond-europa-2", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 200, accountKey: "lonnskonto", from: lonnskontoAsk, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Småsparing ferie", frequency: "Månedlig" },
+    { id: "fast-fond-europa-2", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 200, accountKey: "lonnskonto", from: lonnskontoAsk, type: "overforing", icon: "funds", subline: "Plasseringskonto Generell", message: "Småsparing ferie", frequency: "Månedlig" },
   ],
 };
 
