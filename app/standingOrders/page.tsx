@@ -132,8 +132,8 @@ export default function StandingOrders() {
   const [showPlacementAccount, setShowPlacementAccount] = useSessionFlag("showPlacementAccount", true);
   // Spareavtalenavn-taggen på fond; samme logikk som plasseringskonto.
   const [showAgreementName, setShowAgreementName] = useSessionFlag("showSavingsAgreementName", true);
-  // Sparemål vises som standard; bryteren skjuler seksjonen.
-  const [showSavingsGoals, setShowSavingsGoals] = useSessionFlag("showSavingsGoals", true);
+  // Sparemål er skjult som standard; bryteren viser seksjonen.
+  const [showSavingsGoals, setShowSavingsGoals] = useSessionFlag("showSavingsGoals");
   // Kontonumre på fast overføring og fast betaling; av som standard.
   const [showAccountNumber, setShowAccountNumber] = useSessionFlag("showAccountNumber");
   const visibleSections = [
