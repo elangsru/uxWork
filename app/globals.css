@@ -32,3 +32,11 @@
 }
 
 
+
+/* Seksjonsoverskrifter i nedtrekkslister (Autocomplete/Dropdown med groups):
+   grå bakgrunn over hele bredden, som i DNB-appen. Eufemias standard er hvit.
+   marketing-subtle er #f2f2f5 i lyst tema og #48484a i mørkt. Dobbel klasse
+   fordi Eufemias stilark lastes etter globals.css med samme selektor. */
+.dnb-drawer-list.dnb-drawer-list {
+  --drawer-list-group-title-bg: var(--token-color-background-marketing-subtle);
+}

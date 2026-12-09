@@ -4,14 +4,16 @@ import { useState } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
 import ToolsPanel from "../paymentsOverview/ToolsPanel";
 import useSessionFlag from "../shared/useSessionFlag";
-import { Anchor, Avatar, Breadcrumb, Button } from "@dnb/eufemia/components";
+import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, Filter } from "@dnb/eufemia/components";
 // HelpButtonInline eksporteres ikke fra pakkeroten — må dyp-importeres,
 // samme som på domesticPayment.
 import HelpButtonInline, { HelpButtonInlineContent } from "@dnb/eufemia/components/help-button/HelpButtonInline";
-import { H1, H2, P } from "@dnb/eufemia/elements";
+import { H1, H3, P } from "@dnb/eufemia/elements";
 import { pay_from, transfer } from "@dnb/eufemia/icons";
+import FilterBox from "../paymentsOverview/FilterBox";
 import GroupCard from "../paymentsOverview/GroupCard";
-import { accountDetails, relativeDate, type Transaction } from "../paymentsOverview/data";
+import { RECIPIENT_FILTER_LABEL, recipientOptionsFor, selectedNames } from "../paymentsOverview/NameFilters";
+import { ALL_ACCOUNTS, LOCALE, accountDetails, relativeDate, type Transaction } from "../paymentsOverview/data";
 // Gruppekortene (GroupCard) og radene er stylet her.
 import "../paymentsOverview/paymentsOverview.css";
 
@@ -123,6 +125,31 @@ const buildFundSection = (): Section => ({
   ],
 });
 
+// «Frekvens» i filterpanelet. Lagres som «/frekvens/<verdi>», samme format som
+// Filter.Selection, så hvert valg blir sin egen tag.
+const FREQUENCY_FILTER_KEY = "/frekvens";
+const FREQUENCY_FILTER_LABEL = "Frekvens";
+// «Alle mottakere» i Mottaker-nedtrekket. Kan ikke kollidere med et navn.
+const ALL_RECIPIENTS = "__alle__";
+
+/** Belastningskonto-nedtrekket: kontoene det trekkes fra i de synlige
+ *  seksjonene, filtrert på kontonummer. Saldo der den er kjent, som på
+ *  «Til forfall» på Betalingsoversikt. */
+function accountOptionsFor(sections: Section[]) {
+  const accounts = new Map(sections.flatMap((s) => s.rows.map(fromAccountOf)).map((a) => [a.number, a]));
+  return [
+    { selectedKey: ALL_ACCOUNTS, content: ["Alle kontoer"] },
+    ...[...accounts.values()].map((a) => {
+      const balance = Object.values(accountDetails).find((d) => d.number === a.number)?.balance;
+      return {
+        selectedKey: a.number,
+        content: [a.name, a.number.replace(/\./g, " ")],
+        ...(balance !== undefined && { suffixValue: `kr ${balance.toLocaleString(LOCALE)}` }),
+      };
+    }),
+  ];
+}
+
 // Ingen godkjenning av faste oppdrag, men GroupCard krever settet.
 const noConfirmed = new Set<string>();
 
@@ -142,10 +169,41 @@ export default function StandingOrders() {
   // Én gang per montering (og per request på serveren), se buildSections.
   const [sections] = useState(buildSections);
   const [fundSection] = useState(buildFundSection);
-  const visibleSections = [
+  const shownSections = [
     ...sections.filter((s) => s.key !== "sparemal" || showSavingsGoals),
     ...(showFundSavings ? [fundSection] : []),
   ];
+  // Filtervalgene. Konto og mottaker er vanlige enkeltvalg-nedtrekk øverst
+  // (ingen tags); frekvens styres av Filter.Root (tags og «Fjern alle»).
+  const [accountNumber, setAccountNumber] = useState<string | null>(null);
+  const [recipient, setRecipient] = useState<string | null>(null);
+  const [frequencies, setFrequencies] = useState<string[]>([]);
+  const allRows = shownSections.flatMap((s) => s.rows);
+  const accountOptions = accountOptionsFor(shownSections);
+  // Mottakerlisten i seksjoner: fast overføring (egne kontoer) uten overskrift
+  // øverst, deretter Betalingsmottakere (fast betaling), Sparemål og Fond.
+  // Eufemia: groups er titlene, groupIndex peker på tittelen; bare første
+  // gruppe kan være uten tittel.
+  const recipientGroups = [
+    { title: undefined, rows: shownSections.find((s) => s.key === "overforing")?.rows ?? [] },
+    { title: "Betalingsmottakere", rows: shownSections.find((s) => s.key === "betaling")?.rows ?? [] },
+    { title: "Sparemål", rows: shownSections.find((s) => s.key === "sparemal")?.rows ?? [] },
+    { title: "Fond", rows: shownSections.find((s) => s.key === "fond")?.rows ?? [] },
+  ].filter((g, i) => i === 0 || g.rows.length > 0);
+  const recipientGroupTitles = recipientGroups.map((g) => g.title);
+  const recipientOptions = [
+    { selectedKey: ALL_RECIPIENTS, content: "Alle mottakere", groupIndex: 0 },
+    ...recipientGroups.flatMap((g, groupIndex) => recipientOptionsFor(g.rows).map((o) => ({ ...o, groupIndex }))),
+  ];
+  const frequencyOptions = [...new Set(allRows.map((t) => t.frequency))].map((f) => ({ value: f, label: f }));
+  const matches = (t: StandingOrder) =>
+    (accountNumber === null || fromAccountOf(t).number === accountNumber) &&
+    (recipient === null || t.recipient === recipient) &&
+    (frequencies.length === 0 || frequencies.includes(t.frequency));
+  // Seksjoner uten treff skjules helt.
+  const visibleSections = shownSections
+    .map((s) => ({ ...s, rows: s.rows.filter(matches) }))
+    .filter((s) => s.rows.length > 0);
   // Alle grupper åpne som standard, som på Betalingsoversikt. Nøkkelen er
   // seksjon + konto, så samme konto kan lukkes i én seksjon uten de andre.
   const [closed, setClosed] = useState<Record<string, boolean>>({});
@@ -222,22 +280,93 @@ export default function StandingOrders() {
             </div>
           </div>
 
+          {/* Samme filterboks som «Til forfall» på Betalingsoversikt:
+              Belastningskonto og Mottaker øverst, filterknappen ved siden av
+              Mottaker, og Frekvens inne i panelet. */}
+          <Filter.Root
+            id="so-filter"
+            onChange={({ filters }) => {
+              setFrequencies(selectedNames(filters, FREQUENCY_FILTER_KEY));
+            }}
+          >
+            <FilterBox
+              fields={[
+                <Autocomplete
+                  key="konto"
+                  label="Belastningskonto"
+                  size="medium"
+                  data={accountOptions}
+                  placeholder="Alle"
+                  stretch
+                  showSubmitButton
+                  submitButtonTitle=""
+                  onChange={({ data }) => {
+                    const key =
+                      data && typeof data === "object" && "selectedKey" in data ? String(data.selectedKey) : null;
+                    setAccountNumber(key === null || key === ALL_ACCOUNTS ? null : key);
+                  }}
+                  // X i feltet nullstiller til alle kontoer.
+                  showClearButton
+                  onClear={() => setAccountNumber(null)}
+                />,
+                <div key="mottaker" className="po-date-filter">
+                  <div style={{ flex: "1 1 14rem", minWidth: 0 }}>
+                    {/* Ett valg om gangen, som Belastningskonto: valget står i
+                        feltet og byttes ved å velge en annen fra listen. */}
+                    <Autocomplete
+                      label={RECIPIENT_FILTER_LABEL}
+                      size="medium"
+                      data={recipientOptions}
+                      groups={recipientGroupTitles}
+                      placeholder="Alle"
+                      stretch
+                      showSubmitButton
+                      submitButtonTitle=""
+                      onChange={({ data }) => {
+                        const key =
+                          data && typeof data === "object" && "selectedKey" in data ? String(data.selectedKey) : null;
+                        setRecipient(key === null || key === ALL_RECIPIENTS ? null : key);
+                      }}
+                      // X i feltet nullstiller til alle mottakere.
+                      showClearButton
+                      onClear={() => setRecipient(null)}
+                    />
+                  </div>
+                  <Filter.PanelButton />
+                </div>,
+              ]}
+            >
+              <Filter.Panel>
+                <Filter.Selection
+                  label={FREQUENCY_FILTER_LABEL}
+                  filterKey={FREQUENCY_FILTER_KEY}
+                  defaultOpen
+                  data={frequencyOptions}
+                />
+              </Filter.Panel>
+              {/* Bare når noe er valgt, ellers gir den tomme raden ekstra luft. */}
+              {frequencies.length > 0 && <Filter.ActiveFilters />}
+            </FilterBox>
+          </Filter.Root>
+
+          {visibleSections.length === 0 && <P>Ingen faste oppdrag passer filteret.</P>}
+
           {/* Én seksjon per type oppdrag. Inni seksjonen én gruppe per konto
               som har oppdrag, samme rekkefølge som på Betalingsoversikt. */}
           {visibleSections.map((section) => (
             <section key={section.key} style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-small)" }}>
               {section.help ? (
                 <div>
-                  <H2 size="large">
+                  <H3>
                     {section.title}
                     <span style={{ marginLeft: "0.45em", whiteSpace: "nowrap" }}>
                       <HelpButtonInline contentId={`${section.key}-help`} help={section.help} />
                     </span>
-                  </H2>
+                  </H3>
                   <HelpButtonInlineContent contentId={`${section.key}-help`} help={section.help} top="x-small" />
                 </div>
               ) : (
-                <H2 size="large">{section.title}</H2>
+                <H3>{section.title}</H3>
               )}
               <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-large)" }}>
                 {/* Ett kort per konto det trekkes fra, i den rekkefølgen
