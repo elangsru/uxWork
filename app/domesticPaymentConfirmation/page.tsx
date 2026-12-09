@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
 import { Avatar, Breadcrumb, Button, FormStatus, Icon, List, Switch } from "@dnb/eufemia/components";
 import FeedbackModule from "../shared/FeedbackModule";
+import useHydrated, { readSession } from "../shared/useHydrated";
 import { H1, H2, Hr, P } from "@dnb/eufemia/elements";
 import { filter, close } from "@dnb/eufemia/icons";
 
@@ -11,51 +12,34 @@ import { filter, close } from "@dnb/eufemia/icons";
 // for Betal utland, uten valuta, valutakurs og pris. Dataene lagres av
 // domesticPayment i sessionStorage med «domestic»-prefiks, så de ikke blandes
 // med Betal utland sine nøkler.
+// Tegnene i den tilfeldige transaksjons-ID-en (store bokstaver og tall).
+const ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
 export default function DomesticPaymentConfirmation() {
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(() => readSession("toolsOpen") === "true");
   // På som standard; kan slås av med «Show feedback» i Configurations.
   const [showFeedback, setShowFeedback] = useState(true);
   const [showDateInfo, setShowDateInfo] = useState(false);
-  const [fullWidth, setFullWidth] = useState(true);
-  const [darkMode, setDarkMode] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
-  const [message, setMessage] = useState("");
-  const [fromName, setFromName] = useState("");
-  const [fromNumber, setFromNumber] = useState("");
-  const [toName, setToName] = useState("");
-  const [toNumber, setToNumber] = useState("");
-  const [amount, setAmount] = useState("");
-  const [paymentDate, setPaymentDate] = useState("");
-  const [recurring, setRecurring] = useState(false);
-  const [frequency, setFrequency] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [fullWidth, setFullWidth] = useState(() => {
+    const fw = readSession("confirmationFullWidth");
+    return fw === null ? true : fw === "true";
+  });
+  const [darkMode, setDarkMode] = useState(() => readSession("darkMode") === "true");
+  const hydrated = useHydrated();
+  const [message] = useState(() => readSession("domesticMessage") ?? "");
+  const [fromName] = useState(() => readSession("domesticFromName") ?? "");
+  const [fromNumber] = useState(() => readSession("domesticFromNumber") ?? "");
+  const [toName] = useState(() => readSession("domesticToName") ?? "");
+  const [toNumber] = useState(() => readSession("domesticToNumber") ?? "");
+  const [amount] = useState(() => readSession("domesticAmount") ?? "");
+  const [paymentDate] = useState(() => readSession("domesticPaymentDate") ?? "");
+  const [recurring] = useState(() => readSession("domesticRecurring") === "true");
+  const [frequency] = useState(() => readSession("domesticFrequency") ?? "");
+  const [endDate] = useState(() => readSession("domesticEndDate") ?? "");
   // Tilfeldig transaksjons-ID på 10 tegn (store bokstaver og tall). Lages på
-  // klienten etter mount, så server og klient ikke får ulik verdi.
-  const [transactionId, setTransactionId] = useState("");
-
-  useEffect(() => {
-    // Egen nøkkel: skjemastegene lagrer «fullWidth» som av, men kvitteringen
-    // skal åpne i full bredde uansett hva som var valgt der.
-    const fw = sessionStorage.getItem("confirmationFullWidth");
-    const dm = sessionStorage.getItem("darkMode");
-    const to = sessionStorage.getItem("toolsOpen");
-    setFullWidth(fw === null ? true : fw === "true");
-    setDarkMode(dm === "true");
-    setToolsOpen(to === "true");
-    setMessage(sessionStorage.getItem("domesticMessage") ?? "");
-    setFromName(sessionStorage.getItem("domesticFromName") ?? "");
-    setFromNumber(sessionStorage.getItem("domesticFromNumber") ?? "");
-    setToName(sessionStorage.getItem("domesticToName") ?? "");
-    setToNumber(sessionStorage.getItem("domesticToNumber") ?? "");
-    setAmount(sessionStorage.getItem("domesticAmount") ?? "");
-    setPaymentDate(sessionStorage.getItem("domesticPaymentDate") ?? "");
-    setRecurring(sessionStorage.getItem("domesticRecurring") === "true");
-    setFrequency(sessionStorage.getItem("domesticFrequency") ?? "");
-    setEndDate(sessionStorage.getItem("domesticEndDate") ?? "");
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    setTransactionId(Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join(""));
-    setHydrated(true);
-  }, []);
+  // klienten (siden vises først etter hydrering), så server og klient ikke får
+  // ulik verdi.
+  const [transactionId] = useState(() => Array.from({ length: 10 }, () => ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]).join(""));
 
   useEffect(() => {
     if (hydrated) sessionStorage.setItem("confirmationFullWidth", String(fullWidth));

@@ -4,6 +4,7 @@ import { useState, useEffect, type CSSProperties } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
 import { Avatar, Breadcrumb, Button, FormStatus, Icon, List, Switch } from "@dnb/eufemia/components";
 import FeedbackModule from "../shared/FeedbackModule";
+import useHydrated, { readSession } from "../shared/useHydrated";
 import { H1, H2, Hr, P } from "@dnb/eufemia/elements";
 import { filter, close } from "@dnb/eufemia/icons";
 
@@ -16,53 +17,35 @@ const PAYMENT = {
   date: "21. september 2025",
 };
 
+// Tegnene i den tilfeldige transaksjons-ID-en (store bokstaver og tall).
+const ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
 export default function InternationalPaymentConfirmation() {
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(() => readSession("toolsOpen") === "true");
   // På som standard; kan slås av med «Show feedback» i Configurations.
   const [showFeedback, setShowFeedback] = useState(true);
   const [showDateInfo, setShowDateInfo] = useState(false);
-  const [fullWidth, setFullWidth] = useState(true);
-  const [darkMode, setDarkMode] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
-  const [message, setMessage] = useState("");
-  const [paymentType, setPaymentType] = useState("sepa");
-  const [costOption, setCostOption] = useState("delt");
-  const [fromName, setFromName] = useState("");
-  const [fromNumber, setFromNumber] = useState("");
-  const [toName, setToName] = useState("");
-  const [toNumber, setToNumber] = useState("");
-  const [amount, setAmount] = useState("");
-  const [amountInNok, setAmountInNok] = useState(false);
-  const [currencyCode, setCurrencyCode] = useState("");
-  const [paymentDate, setPaymentDate] = useState("");
+  const [fullWidth, setFullWidth] = useState(() => {
+    const fw = readSession("confirmationFullWidth");
+    return fw === null ? true : fw === "true";
+  });
+  const [darkMode, setDarkMode] = useState(() => readSession("darkMode") === "true");
+  const hydrated = useHydrated();
+  const [message] = useState(() => readSession("message") ?? "");
+  const [paymentType] = useState(() => readSession("paymentType") ?? "sepa");
+  const [costOption] = useState(() => readSession("costOption") ?? "delt");
+  const [fromName] = useState(() => readSession("fromName") ?? "");
+  const [fromNumber] = useState(() => readSession("fromNumber") ?? "");
+  const [toName] = useState(() => readSession("toName") ?? "");
+  const [toNumber] = useState(() => readSession("toNumber") ?? "");
+  const [amount] = useState(() => readSession("amount") ?? "");
+  const [amountInNok] = useState(() => readSession("amountInNok") === "true");
+  const [currencyCode] = useState(() => readSession("currencyCode") ?? "");
+  const [paymentDate] = useState(() => readSession("paymentDate") ?? "");
   // Tilfeldig transaksjons-ID på 10 tegn (store bokstaver og tall). Lages på
-  // klienten etter mount, så server og klient ikke får ulik verdi.
-  const [transactionId, setTransactionId] = useState("");
-
-  useEffect(() => {
-    // Egen nøkkel: skjemastegene lagrer «fullWidth» som av, men kvitteringen
-    // skal åpne i full bredde uansett hva som var valgt der.
-    const fw = sessionStorage.getItem("confirmationFullWidth");
-    const dm = sessionStorage.getItem("darkMode");
-    const to = sessionStorage.getItem("toolsOpen");
-    setFullWidth(fw === null ? true : fw === "true");
-    setDarkMode(dm === "true");
-    setToolsOpen(to === "true");
-    setMessage(sessionStorage.getItem("message") ?? "");
-    setPaymentType(sessionStorage.getItem("paymentType") ?? "sepa");
-    setCostOption(sessionStorage.getItem("costOption") ?? "delt");
-    setFromName(sessionStorage.getItem("fromName") ?? "");
-    setFromNumber(sessionStorage.getItem("fromNumber") ?? "");
-    setToName(sessionStorage.getItem("toName") ?? "");
-    setToNumber(sessionStorage.getItem("toNumber") ?? "");
-    setAmount(sessionStorage.getItem("amount") ?? "");
-    setAmountInNok(sessionStorage.getItem("amountInNok") === "true");
-    setCurrencyCode(sessionStorage.getItem("currencyCode") ?? "");
-    setPaymentDate(sessionStorage.getItem("paymentDate") ?? "");
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    setTransactionId(Array.from({ length: 10 }, () => chars[Math.floor(Math.random() * chars.length)]).join(""));
-    setHydrated(true);
-  }, []);
+  // klienten (siden vises først etter hydrering), så server og klient ikke får
+  // ulik verdi.
+  const [transactionId] = useState(() => Array.from({ length: 10 }, () => ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]).join(""));
 
   useEffect(() => {
     if (hydrated) sessionStorage.setItem("confirmationFullWidth", String(fullWidth));

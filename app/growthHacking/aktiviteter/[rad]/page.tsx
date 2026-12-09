@@ -35,32 +35,53 @@ export default function ActivityDetailPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  // Henter aktiviteten. Ingen setState her, så effecten under bare setter
+  // state i promise-callbacken (lintregelen react-hooks/set-state-in-effect).
+  // null = ingen sesjon; siden sendes da tilbake til innloggingen.
+  const fetchActivity = useCallback(async () => {
     const session = getSession();
     if (!session) {
       router.replace("/growthHacking");
-      return;
+      return null;
     }
-    const res = await gh("participants", { email: session.email, code: session.code, rad });
-    setLoading(false);
-    if (res.ok) {
-      setActivityName(res.navn ?? "");
-      setLocked(Boolean(res.locked));
-      setFasit(typeof res.fasit === "number" ? res.fasit : null);
-      setParticipants(res.participants ?? []);
-      setMyAnswer(res.mittSvar ?? null);
-      setInput(res.mittSvar != null ? String(res.mittSvar) : "");
-    } else if (res.error === "no_match") {
-      clearSession();
-      router.replace("/growthHacking");
-    } else {
-      setError("Kunne ikke hente aktiviteten.");
-    }
+    return gh("participants", { email: session.email, code: session.code, rad });
   }, [rad, router]);
 
+  const apply = useCallback(
+    (res: Awaited<ReturnType<typeof gh>>) => {
+      setLoading(false);
+      if (res.ok) {
+        setActivityName(res.navn ?? "");
+        setLocked(Boolean(res.locked));
+        setFasit(typeof res.fasit === "number" ? res.fasit : null);
+        setParticipants(res.participants ?? []);
+        setMyAnswer(res.mittSvar ?? null);
+        setInput(res.mittSvar != null ? String(res.mittSvar) : "");
+      } else if (res.error === "no_match") {
+        clearSession();
+        router.replace("/growthHacking");
+      } else {
+        setError("Kunne ikke hente aktiviteten.");
+      }
+    },
+    [router],
+  );
+
+  /** Henter på nytt etter innsending og ved «Oppdater». */
+  const load = async () => {
+    const res = await fetchActivity();
+    if (res) apply(res);
+  };
+
   useEffect(() => {
-    load();
-  }, [load]);
+    let cancelled = false;
+    fetchActivity().then((res) => {
+      if (!cancelled && res) apply(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchActivity, apply]);
 
   const num = Number(input.replace(",", "."));
   const canSubmit =

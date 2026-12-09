@@ -7,6 +7,7 @@ import { Button, StepIndicator, Autocomplete, Icon, Avatar, Badge, CountryFlag, 
 // (som åpner en dialog). Den inline ekspanderbare varianten må dyp-importeres.
 import HelpButtonInline, { HelpButtonInlineContent } from "@dnb/eufemia/components/help-button/HelpButtonInline";
 import ReadOnlyField from "../shared/ReadOnlyField";
+import useHydrated, { readSession } from "../shared/useHydrated";
 import EditRecipientView from "./EditRecipientView";
 import RecipientAddressFields from "./RecipientAddressFields";
 import { H1, H3, P, Hr } from "@dnb/eufemia/elements";
@@ -412,11 +413,13 @@ export default function InternationalPayment() {
   const paymentDate = pickedDate ?? today;
   const [currentStep, setCurrentStep] = useState(0);
   const [submitted, setSubmitted] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(() => readSession("toolsOpen") === "true");
   const [showPurpose, setShowPurpose] = useState(false);
-  const [fullWidth, setFullWidth] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
+  const [fullWidth, setFullWidth] = useState(() => readSession("fullWidth") === "true");
+  const [darkMode, setDarkMode] = useState(() => readSession("darkMode") === "true");
+  // Siden vises først etter hydrering, så valgene over kan leses rett fra
+  // sessionStorage i useState uten å gi ulik server- og klientrendering.
+  const hydrated = useHydrated();
   const [paymentType, setPaymentType] = useState("sepa");
   const [recipientLayout, setRecipientLayout] = useState<"current" | "tabs" | "accordion">("accordion");
   // Styrer hvordan bankinfoen i «Rediger mottaker» presenteres: av = read-only
@@ -433,16 +436,6 @@ export default function InternationalPayment() {
   const [extraServicesOpen, setExtraServicesOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [bankSkeleton, setBankSkeleton] = useState(false);
-
-  useEffect(() => {
-    const fw = sessionStorage.getItem("fullWidth");
-    const dm = sessionStorage.getItem("darkMode");
-    const to = sessionStorage.getItem("toolsOpen");
-    setFullWidth(fw === "true");
-    setDarkMode(dm === "true");
-    setToolsOpen(to === "true");
-    setHydrated(true);
-  }, []);
 
   useEffect(() => {
     if (hydrated) sessionStorage.setItem("fullWidth", String(fullWidth));
@@ -532,22 +525,19 @@ export default function InternationalPayment() {
   const addressWarningText =
     "Vennligst se over og bekreft informasjon om mottaker før du fortsetter betalingen.";
 
-  useEffect(() => {
-    if (selectedRecipient?.name === "John Jones") {
-      setPaymentType("europa");
-    } else if (selectedRecipient) {
-      setPaymentType("sepa");
-    }
-  }, [selectedRecipient]);
-
-  useEffect(() => {
-    if (selectedRecipient) {
-      const def = currencyList.find((c) => c.code === selectedRecipient.defaultCurrency);
+  // Valg av mottaker setter betalingstype (John Jones: europa, ellers sepa) og
+  // mottakerens standardvaluta. Gjøres i hendelsen, ikke i en effect som
+  // reagerer på valget (lintregelen react-hooks/set-state-in-effect).
+  function selectRecipient(r: Recipient | null) {
+    setSelectedRecipient(r);
+    if (r) {
+      setPaymentType(r.name === "John Jones" ? "europa" : "sepa");
+      const def = currencyList.find((c) => c.code === r.defaultCurrency);
       if (def) setSelectedCurrency(def);
     } else {
       setSelectedCurrency(null);
     }
-  }, [selectedRecipient]);
+  }
 
   const filteredCurrencies = selectedRecipient
     ? currencies.filter((c) => selectedRecipient.currencies.includes(String(c.selectedKey)))
@@ -1210,9 +1200,9 @@ export default function InternationalPayment() {
                     value={selectedRecipient?.iban ?? undefined}
                     onChange={({ selectedItem }) => {
                       if (typeof selectedItem === "number" && recipients[selectedItem]) {
-                        setSelectedRecipient(recipients[selectedItem]);
+                        selectRecipient(recipients[selectedItem]);
                       } else {
-                        setSelectedRecipient(null);
+                        selectRecipient(null);
                       }
                     }}
                   />

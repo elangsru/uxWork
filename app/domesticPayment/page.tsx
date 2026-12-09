@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Theme from "@dnb/eufemia/shared/Theme";
 import ToolsPanel from "../paymentsOverview/ToolsPanel";
@@ -53,6 +53,9 @@ const fromAccountHelp = {
 };
 const messageMaxLength = 70;
 
+const subscribeNoop = () => () => {};
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
 export default function DomesticPayment() {
   // Tools-menyen (oppe til høyre): dark mode, samme som på de andre sidene.
   const [darkMode, setDarkMode] = useSessionFlag("darkMode");
@@ -69,12 +72,12 @@ export default function DomesticPayment() {
   const recurring = pickedRecurring ?? fastFromUrl;
   const [frequency, setFrequency] = useState<Frequency>(defaultFrequency);
   const [endDate, setEndDate] = useState<string | undefined>(undefined);
-  // Settes etter mount, ikke under render — ellers kan server og klient
-  // regne ut ulik dato og gi hydration mismatch.
-  const [paymentDate, setPaymentDate] = useState<string | undefined>(undefined);
-  useEffect(() => {
-    setPaymentDate(new Date().toISOString().slice(0, 10));
-  }, []);
+  // Dagens dato leses først på klienten (samme mønster som transfer): på
+  // serveren og under hydreringen er den undefined, så server og klient ikke
+  // kan regne ut ulik dato. Valgt dato overstyrer.
+  const today = useSyncExternalStore(subscribeNoop, todayIso, () => undefined);
+  const [pickedDate, setPaymentDate] = useState<string | undefined>(undefined);
+  const paymentDate = pickedDate ?? today;
 
   // Lagrer betalingen for kvitteringen og går dit. Egne nøkler med
   // «domestic»-prefiks, så de ikke blandes med Betal utland. Ingen validering

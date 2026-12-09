@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, type ReactNode, type CSSProperties } from "react";
+import useHydrated, { readSession } from "../shared/useHydrated";
 import {
   Button, Icon, Switch, Dropdown, List, TermDefinition, Tag,
   Avatar, Badge, CountryFlag, Anchor, Tooltip, Breadcrumb, Dialog, Autocomplete, FormStatus,
@@ -212,18 +213,20 @@ export default function PaymentDetailsView({ payments }: { payments: PaymentReco
   const [selectedType, setSelectedType] = useState(
     payments.find((p) => /varekjøp.*bank/i.test(p.type))?.type ?? payments[0]?.type ?? ""
   );
-  const [darkMode, setDarkMode]         = useState(false);
+  const [darkMode, setDarkMode]         = useState(() => readSession("darkMode") === "true");
   // Alltid på ved lasting. Bryteren kan fortsatt slå den av midlertidig, men
   // valget lagres ikke (og deler derfor ikke nøkkel med internationalPayment).
   const [fullWidth, setFullWidth]       = useState(true);
-  const [toolsOpen, setToolsOpen]       = useState(false);
+  const [toolsOpen, setToolsOpen]       = useState(() => readSession("toolsOpen") === "true");
   const [showReserved, setShowReserved] = useState(false);
   const [hideFromSpending, setHideFromSpending] = useState(false);
   const [showSasBonus, setShowSasBonus]         = useState(true);
   const [showFieldNames, setShowFieldNames]     = useState(false);
   const [showLogo, setShowLogo]                 = useState(false);
   const [avatarSize, setAvatarSize]             = useState<AvatarSize>("medium");
-  const [hydrated, setHydrated]         = useState(false);
+  // Siden vises først etter hydrering (se `if (!hydrated)` under), så valgene
+  // over kan leses rett fra sessionStorage i useState.
+  const hydrated = useHydrated();
   const [kidCopied, setKidCopied] = useState(false);
   const [extraTags, setExtraTags] = useState<string[]>([]);
   const [tagDialogOpen, setTagDialogOpen] = useState(false);
@@ -232,12 +235,6 @@ export default function PaymentDetailsView({ payments }: { payments: PaymentReco
      gjøre noe når de aktiveres — ellers lover de en handling de ikke har.
      Holder handlingsnavnet, ikke en boolean, så dialogen kan gjenbrukes. */
   const [notImplemented, setNotImplemented] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDarkMode(sessionStorage.getItem("darkMode") === "true");
-    setToolsOpen(sessionStorage.getItem("toolsOpen") === "true");
-    setHydrated(true);
-  }, []);
 
   useEffect(() => {
     if (hydrated) sessionStorage.setItem("darkMode", String(darkMode));
