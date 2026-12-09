@@ -198,10 +198,11 @@ export default function DomesticPayment() {
                 if (r) setRecipientName(r.name);
               }}
             />
+            {/* Like bred som «Til konto» over (stretch, full skjemabredde). */}
             <Input
               label="Mottakernavn"
               size="medium"
-              style={{ width: "336px" }}
+              stretch
               value={recipientName}
               onChange={({ value }) => setRecipientName(value)}
             />

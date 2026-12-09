@@ -4,14 +4,16 @@ import { useState, useSyncExternalStore } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
 import ToolsPanel from "../paymentsOverview/ToolsPanel";
 import useSessionFlag from "../shared/useSessionFlag";
-import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, Card, Filter, Grid, Stat } from "@dnb/eufemia/components";
+import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, Card, Dialog, Filter, Grid, Stat } from "@dnb/eufemia/components";
 // HelpButtonInline eksporteres ikke fra pakkeroten — må dyp-importeres,
 // samme som på domesticPayment.
 import HelpButtonInline, { HelpButtonInlineContent } from "@dnb/eufemia/components/help-button/HelpButtonInline";
 import { H1, H3, P } from "@dnb/eufemia/elements";
 import { pay_from, transfer } from "@dnb/eufemia/icons";
 import FilterBox from "../paymentsOverview/FilterBox";
+import EditTransferForm from "../paymentsOverview/EditTransferForm";
 import GroupCard from "../paymentsOverview/GroupCard";
+import { frequencies, type Frequency } from "../shared/RecurringFields";
 import { RECIPIENT_FILTER_LABEL, recipientOptionsFor, selectedNames } from "../paymentsOverview/NameFilters";
 import { ALL_ACCOUNTS, LOCALE, accountDetails, isoLocalDate, relativeDate, type Transaction } from "../paymentsOverview/data";
 // Gruppekortene (GroupCard) og radene er stylet her.
@@ -28,7 +30,8 @@ import "../paymentsOverview/paymentsOverview.css";
 // Betalingsoversikt-dataene (f.eks. ASK). Kortene grupperes på denne kontoen.
 // `groupId` skiller kort med samme kontonavn og -nummer (f.eks. duplisert ASK-gruppe).
 type FromAccount = { name: string; number: string; groupId?: string };
-type StandingOrder = Transaction & { frequency: string; from?: FromAccount };
+// `endDate`: stoppdato (ISO), forhåndsutfylt som «Sluttdato» i redigeringsmodalen.
+type StandingOrder = Transaction & { frequency: string; from?: FromAccount; endDate?: string };
 
 const askAccount: FromAccount = { name: "ASK-delkonto", number: "xxx" };
 const lonnskontoAsk: FromAccount = { ...accountDetails.lonnskonto, groupId: "lonnskonto-ask" };
@@ -54,8 +57,8 @@ const buildSections = (): Section[] => [
       // Intro-kontoene (barnas kontoer). Kontonumre, beløp og frekvens er demodata.
       { id: "fast-intro-aksel", ...relativeDate(3), recipient: "Intro Aksel", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20517", message: "Ukelønn", frequency: "Ukentlig" },
       { id: "fast-intro-erika", ...relativeDate(3), recipient: "Intro Erika", amountNok: 300, accountKey: "lonnskonto", type: "overforing", icon: "account", toAccount: "1503 84 20568", message: "Ukelønn", frequency: "Ukentlig" },
-      // Kontonummer, dato og frekvens er demodata.
-      { id: "fast-sparing-ferie", ...relativeDate(15), recipient: "Sparekonto", amountNok: 700, accountKey: "lonnskonto", type: "overforing", icon: "savings", toAccount: "1503 84 20591", message: "Feriesparing 2027", frequency: "Månedlig" },
+      // Kontonummer, dato, frekvens og stoppdato er demodata.
+      { id: "fast-sparing-ferie", ...relativeDate(15), recipient: "Sparekonto", amountNok: 700, accountKey: "lonnskonto", type: "overforing", icon: "savings", toAccount: "1503 84 20591", message: "Feriesparing 2027", frequency: "Månedlig", endDate: "2027-06-30" },
     ],
   },
   {
@@ -189,6 +192,10 @@ const fmtDayMonth = (iso: string) => {
   return new Date(y, m - 1, d).toLocaleDateString(LOCALE, { day: "numeric", month: "long" });
 };
 
+/** «Ukentlig» → «ukentlig» osv., verdien RecurringFields bruker. */
+const frequencyValue = (label: string): Frequency =>
+  frequencies.find((f) => f.label === label)?.value ?? "manedlig";
+
 // Ingen godkjenning av faste oppdrag, men GroupCard krever settet.
 const noConfirmed = new Set<string>();
 
@@ -258,6 +265,16 @@ export default function StandingOrders() {
   // seksjon + konto, så samme konto kan lukkes i én seksjon uten de andre.
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const toggle = (key: string) => setClosed((prev) => ({ ...prev, [key]: !prev[key] }));
+  // Fast overføring som er åpnet i redigeringsmodalen. «Lagre» lukker modalen
+  // og viser «Endringen er lagret» i raden (saveTokens, som på Betalingsoversikt).
+  const [editOrder, setEditOrder] = useState<StandingOrder | null>(null);
+  const [saveTokens, setSaveTokens] = useState<Record<string, number>>({});
+  const saveOrder = () => {
+    if (editOrder === null) return;
+    const id = editOrder.id;
+    setSaveTokens((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
+    setEditOrder(null);
+  };
 
   return (
     <Theme colorScheme={darkMode ? "dark" : "light"}>
@@ -482,6 +499,13 @@ export default function StandingOrders() {
                         }}
                         confirmedIds={noConfirmed}
                         onConfirm={() => {}}
+                        // Bare fast overføring kan redigeres foreløpig.
+                        onRowClick={
+                          section.key === "overforing"
+                            ? (tx) => setEditOrder(section.rows.find((t) => t.id === tx.id) ?? null)
+                            : undefined
+                        }
+                        saveTokens={saveTokens}
                       />
                     );
                   })}
@@ -490,6 +514,26 @@ export default function StandingOrders() {
           ))}
         </main>
       </div>
+      {/* Samme modal som overføringer på Betalingsoversikt, med «Fast
+          overføring» slått på og dato, frekvens og stoppdato forhåndsutfylt. */}
+      <Dialog
+        title="Overføring til"
+        open={editOrder !== null}
+        omitTriggerButton
+        className="po-edit-dialog"
+        onClose={() => setEditOrder(null)}
+      >
+        {/* Monteres på nytt for hver åpning, så feltene starter fra oppdraget. */}
+        {editOrder && (
+          <EditTransferForm
+            tx={editOrder}
+            accountName={fromAccountOf(editOrder).name}
+            onClose={() => setEditOrder(null)}
+            onSave={saveOrder}
+            recurring={{ frequency: frequencyValue(editOrder.frequency), endDate: editOrder.endDate }}
+          />
+        )}
+      </Dialog>
       <ToolsPanel
         open={toolsOpen}
         onOpenChange={setToolsOpen}

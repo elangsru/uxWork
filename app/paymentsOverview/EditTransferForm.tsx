@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Autocomplete, DatePicker, FormStatus, Icon, Input, InputMasked, List, Textarea } from "@dnb/eufemia/components";
+import { Autocomplete, DatePicker, FormStatus, Icon, Input, InputMasked, List, Switch, Textarea } from "@dnb/eufemia/components";
 import { P } from "@dnb/eufemia/elements";
 import { account_medium, funds_medium, goal_medium, investment_account_medium, loan_medium, savings_account_medium, transfer_medium } from "@dnb/eufemia/icons";
 
 import { fromAccountList, fromAccounts } from "../internationalPayment/paymentData";
 import type { Transaction } from "./data";
+import RecurringFields, { type Frequency } from "../shared/RecurringFields";
 import EditPaymentActions from "./EditPaymentActions";
 import { ConfigurableField, accountText, amountText, dateText, resolveFieldStatus, type FieldKey, type FieldStatusMap } from "./fieldStatus";
 
@@ -57,6 +58,7 @@ export default function EditTransferForm({
   initiallyStopped = false,
   readOnly = false,
   fieldStatus,
+  recurring: initialRecurring,
 }: {
   tx: Transaction;
   /** Kontonavnet fra betalingsoversikten, for å forhåndsvelge «Fra konto». */
@@ -73,6 +75,10 @@ export default function EditTransferForm({
   /** Form state fra Tools-menyen. Satt: overstyrer readOnly, fond og KID-
    *  regelen per felt. Utelatt: feltene følger reglene over. */
   fieldStatus?: FieldStatusMap;
+  /** Fast overføring (fra Faste oppdrag): viser «Fast overføring»-bryteren
+   *  ved datoen, som på /transfer, slått på og med frekvens og sluttdato
+   *  forhåndsutfylt. Utelatt: vanlig engangsoverføring uten bryter. */
+  recurring?: { frequency: Frequency; endDate?: string };
 }) {
   const indexOf = (name: string) => {
     const i = toAccountList.findIndex((a) => a.content[0] === name);
@@ -90,6 +96,9 @@ export default function EditTransferForm({
   const [kid, setKid] = useState(tx.kid ?? "");
   const [paymentDate, setPaymentDate] = useState(tx.dateValue);
   const [stopped, setStopped] = useState(initiallyStopped);
+  const [isRecurring, setIsRecurring] = useState(initialRecurring !== undefined);
+  const [frequency, setFrequency] = useState<Frequency>(initialRecurring?.frequency ?? "manedlig");
+  const [endDate, setEndDate] = useState<string | undefined>(initialRecurring?.endDate);
   // Overføring til aksjesparekonto (ASK) har verken melding eller KID.
   const isAsk = tx.icon === "investment";
   const status = (key: FieldKey, legacyDisabled = false) => resolveFieldStatus(fieldStatus, key, legacyDisabled);
@@ -214,24 +223,62 @@ export default function EditTransferForm({
           </ConfigurableField>
         )}
 
-        <ConfigurableField
-          status={status("paymentDate", readOnly)}
-          label="Betalingsdato"
-          value={dateText(paymentDate)}
-        >
-          {(disabled) => (
-            <DatePicker
-              label="Betalingsdato"
-              size="medium"
-              showInput
-              disabled={disabled}
-              date={paymentDate}
-              onChange={({ date }) => {
-                if (date) setPaymentDate(date);
-              }}
-            />
-          )}
-        </ConfigurableField>
+        {initialRecurring ? (
+          <>
+            {/* Samme oppsett som på /transfer: datoen med «Fast overføring»-
+                bryteren til høyre, sentrert mot feltet (medium = 2.5rem). */}
+            <div style={{ display: "flex", alignItems: "flex-end", flexWrap: "wrap", gap: "var(--spacing-large)" }}>
+              <DatePicker
+                label={isRecurring ? "Startdato" : "Overføringsdato"}
+                size="medium"
+                showInput
+                disabled={readOnly}
+                date={paymentDate}
+                onChange={({ date }) => {
+                  if (date) setPaymentDate(date);
+                }}
+              />
+              <div style={{ height: "2.5rem", display: "flex", alignItems: "center" }}>
+                <Switch
+                  label="Fast overføring"
+                  labelPosition="right"
+                  disabled={readOnly}
+                  checked={isRecurring}
+                  onChange={({ checked }) => setIsRecurring(checked)}
+                />
+              </div>
+            </div>
+            {isRecurring && (
+              <RecurringFields
+                frequencyLabel="Overføringen skal skje"
+                frequency={frequency}
+                onFrequencyChange={setFrequency}
+                endDate={endDate}
+                onEndDateChange={setEndDate}
+                minDate={paymentDate}
+              />
+            )}
+          </>
+        ) : (
+          <ConfigurableField
+            status={status("paymentDate", readOnly)}
+            label="Betalingsdato"
+            value={dateText(paymentDate)}
+          >
+            {(disabled) => (
+              <DatePicker
+                label="Betalingsdato"
+                size="medium"
+                showInput
+                disabled={disabled}
+                date={paymentDate}
+                onChange={({ date }) => {
+                  if (date) setPaymentDate(date);
+                }}
+              />
+            )}
+          </ConfigurableField>
+        )}
       </div>
 
       <EditPaymentActions
