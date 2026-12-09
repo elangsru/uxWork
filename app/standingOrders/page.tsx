@@ -39,7 +39,10 @@ type Section = { key: string; title: string; rows: StandingOrder[]; help?: { con
 /** Kontonummer med punktum, som i resten av løsningen (1503.84.20517). */
 const dotted = (n: string) => n.replace(/ /g, ".");
 
-const sections: Section[] = [
+// Bygges ved render, ikke på modulnivå: datoene er relative til i dag, og en
+// modul som ble lastet på serveren i går ga gårsdagens datoer i SSR-HTML-en
+// og hydreringsfeil når klienten regnet ut dagens.
+const buildSections = (): Section[] => [
   {
     key: "overforing",
     title: "Fast overføring",
@@ -98,7 +101,7 @@ function daysUntilDayOfMonth(day: number): number {
 // Plasseringskonto står som tekst under fondsnavnet; spareavtalenavnet er taggen.
 // Månedlig trekk den 12. Beløp er demodata. To kort: ASK-delkonto (Europa Index
 // og Teknologi) og Lønnskonto (Europa Index, Plasseringskonto Generell).
-const fundSection: Section = {
+const buildFundSection = (): Section => ({
   key: "fond",
   title: "Spareavtaler i fond",
   // «?» bak tittelen, samme utvidbare hjelpetekst som på Sparemål.
@@ -118,7 +121,7 @@ const fundSection: Section = {
     { id: "fast-fond-teknologi-ask", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Teknologi", amountNok: 1000, accountKey: "lonnskonto", from: askAccount, type: "overforing", icon: "funds", subline: "Plasseringskonto ASK", message: "Konfirmasjon Olivia", frequency: "Månedlig" },
     { id: "fast-fond-europa-2", ...relativeDate(daysUntilDayOfMonth(12)), recipient: "DNB Europa Index A", amountNok: 200, accountKey: "lonnskonto", from: lonnskontoAsk, type: "overforing", icon: "funds", subline: "Plasseringskonto Generell", message: "Småsparing ferie", frequency: "Månedlig" },
   ],
-};
+});
 
 // Ingen godkjenning av faste oppdrag, men GroupCard krever settet.
 const noConfirmed = new Set<string>();
@@ -136,6 +139,9 @@ export default function StandingOrders() {
   const [showSavingsGoals, setShowSavingsGoals] = useSessionFlag("showSavingsGoals");
   // Kontonumre på fast overføring og fast betaling; av som standard.
   const [showAccountNumber, setShowAccountNumber] = useSessionFlag("showAccountNumber");
+  // Én gang per montering (og per request på serveren), se buildSections.
+  const [sections] = useState(buildSections);
+  const [fundSection] = useState(buildFundSection);
   const visibleSections = [
     ...sections.filter((s) => s.key !== "sparemal" || showSavingsGoals),
     ...(showFundSavings ? [fundSection] : []),

@@ -31,12 +31,12 @@ import {
   accountOptions,
   accountOptionsWithoutBalance,
   compareOwners,
-  completedTransactions,
+  buildCompletedTransactions,
+  buildTransactions,
   fmtAmount,
   isoLocalDate,
   makePoolInvoice,
   onBehalfPeople,
-  transactions,
   type AccountKey,
   type Transaction,
 } from "./data";
@@ -693,6 +693,9 @@ export default function PaymentsOverview() {
   // Innlastede eiere legges til i stedet for å mutere basislisten, så startdataen
   // blir stående som én kilde og tilleggene er lette å nullstille.
   const [extraTransactions, setExtraTransactions] = useState<Transaction[]>([]);
+  // Bygges per montering, ikke på modulnivå (se buildTransactions i data.ts).
+  const [transactions] = useState(buildTransactions);
+  const [completedTransactions] = useState(buildCompletedTransactions);
   // Antall fakturaer på vei, 0 når ingenting hentes. Styrer både knappen og
   // hvor mange plassholdere som vises.
   const [loadingCount, setLoadingCount] = useState(0);

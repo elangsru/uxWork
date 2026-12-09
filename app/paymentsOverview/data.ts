@@ -211,7 +211,10 @@ export interface Transaction {
   subline?: string;
 }
 
-export const transactions: Transaction[] = [
+// Datoene er relative til i dag, så listene bygges ved render (useState i
+// siden), ikke på modulnivå — ellers serverer en dev-server som har stått over
+// natten gårsdagens datoer, og klienten får hydreringsfeil.
+export const buildTransactions = (): Transaction[] => [
   { id: "kim-olsen", ...relativeDate(6), recipient: "Kim Olsen", amountNok: 500, accountKey: "felleskonto", type: "betaling", avatarKind: "person", toAccount: "1206 33 45871", message: "Konsertbilletter" },
   { id: "intro-aksel", ...relativeDate(9), recipient: "Sparing bryllup", amountNok: 300, accountKey: "felleskonto", type: "overforing", icon: "savings" },
   { id: "happybytes", ...relativeDate(9), recipient: "Happybytes", amountNok: 299, accountKey: "lonnskonto", type: "avtalegiro", avatarKind: "company", badge: "AvtaleGiro", toAccount: "1506 22 81734", kid: "0091827364510" },
@@ -291,7 +294,7 @@ const BOLIGLAN: CompletedSpec = { recipient: "Boliglånet", amount: [12345, 1234
 /** Betalinger og overføringer som allerede er trukket, for «Utførte»-tabben.
  *  Negative dager = tilbake i tid. Ingen ubekreftede her: en utført betaling er
  *  per definisjon godkjent. */
-export const completedTransactions: Transaction[] = [
+export const buildCompletedTransactions = (): Transaction[] => [
   { id: "utfort-tibber", ...relativeDate(-1), recipient: "Tibber AS", amountNok: 2318, accountKey: "lonnskonto", type: "efaktura", avatarKind: "company", badge: "eFaktura", toAccount: "1503 40 21187" },
   { id: "utfort-sparing", ...relativeDate(-3), recipient: "Sparing bryllup", amountNok: 300, accountKey: "felleskonto", type: "overforing", icon: "savings", toAccount: "1503 24 90215" },
   { id: "utfort-kari", ...relativeDate(-4), recipient: "Kari Nordmann", amountNok: 450, accountKey: "felleskonto", type: "betaling", avatarKind: "person", message: "Middag", toAccount: "1207 18 66342" },
