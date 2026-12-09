@@ -170,7 +170,10 @@ export default function EditDomesticPaymentForm({
             <InputMasked
               label="Beløp"
               size="medium"
-              stretch
+              // Faste oppdrag: samme bredde som Beløp på /transfer og
+              // /domesticPayment (176px). Ellers full bredde, som før.
+              stretch={initialRecurring === undefined}
+              style={initialRecurring !== undefined ? { width: "176px" } : undefined}
               disabled={disabled}
               numberMask={{
                 suffix: " kr",
