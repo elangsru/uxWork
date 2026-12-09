@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Autocomplete, Avatar, DatePicker, FormLabel, FormStatus, Input, InputMasked, List, Textarea } from "@dnb/eufemia/components";
+import { Autocomplete, Avatar, DatePicker, FormLabel, FormStatus, Input, InputMasked, List, Switch, Textarea } from "@dnb/eufemia/components";
 import { P } from "@dnb/eufemia/elements";
 import { ainvoice_medium, attachment_medium, einvoice_medium, office_buildings } from "@dnb/eufemia/icons";
 
 import { fromAccountList, fromAccounts } from "../internationalPayment/paymentData";
 import type { Transaction } from "./data";
+import RecurringFields, { type Frequency } from "../shared/RecurringFields";
 import EditPaymentActions from "./EditPaymentActions";
 import { ConfigurableField, accountText, amountText, dateText, resolveFieldStatus, type FieldKey, type FieldStatusMap } from "./fieldStatus";
 
@@ -27,6 +28,7 @@ export default function EditDomesticPaymentForm({
   saveDelayMs,
   initiallyStopped = false,
   fieldStatus,
+  recurring: initialRecurring,
 }: {
   tx: Transaction;
   /** Kontonavnet fra betalingsoversikten, for å forhåndsvelge «Fra konto». */
@@ -42,6 +44,10 @@ export default function EditDomesticPaymentForm({
   /** Form state fra Tools-menyen. Satt: overstyrer KID-regelen per felt.
    *  Utelatt: feltene følger dagens regler. */
   fieldStatus?: FieldStatusMap;
+  /** Fast betaling (fra Faste oppdrag): viser «Fast betaling»-bryteren ved
+   *  datoen, som på /domesticPayment, slått på og med frekvens og sluttdato
+   *  forhåndsutfylt. Stopp/Gjenopprett skjules. Utelatt: vanlig betaling. */
+  recurring?: { frequency: Frequency; endDate?: string };
 }) {
   const [selectedFromKey, setSelectedFromKey] = useState<string | null>(() => {
     const i = fromAccountList.findIndex((a) => a.content[0] === accountName);
@@ -54,6 +60,9 @@ export default function EditDomesticPaymentForm({
   const [kid, setKid] = useState(tx.kid ?? "");
   const [amount, setAmount] = useState(String(tx.amountNok));
   const [stopped, setStopped] = useState(initiallyStopped);
+  const [isRecurring, setIsRecurring] = useState(initialRecurring !== undefined);
+  const [frequency, setFrequency] = useState<Frequency>(initialRecurring?.frequency ?? "manedlig");
+  const [endDate, setEndDate] = useState<string | undefined>(initialRecurring?.endDate);
 
   // Egne id-er, så de ikke kolliderer med feltene på /domesticPayment.
   const fromAccountFieldId = "edit-domestic-payment-from-account";
@@ -219,24 +228,68 @@ export default function EditDomesticPaymentForm({
           </ConfigurableField>
         )}
 
-        <ConfigurableField status={status("paymentDate")} label="Betalingsdato" value={dateText(paymentDate)}>
-          {(disabled) => (
-            <DatePicker
-              label="Betalingsdato"
-              size="medium"
-              showInput
-              disabled={disabled}
-              date={paymentDate}
-              onChange={({ date }) => {
-                if (date) setPaymentDate(date);
-              }}
-            />
-          )}
-        </ConfigurableField>
+        {initialRecurring ? (
+          <>
+            {/* Samme oppsett som på /domesticPayment: datoen med «Fast
+                betaling»-bryteren til høyre, sentrert mot feltet. */}
+            <div style={{ display: "flex", alignItems: "flex-end", flexWrap: "wrap", gap: "var(--spacing-large)" }}>
+              <DatePicker
+                label={isRecurring ? "Startdato" : "Betalingsdato"}
+                size="medium"
+                showInput
+                date={paymentDate}
+                onChange={({ date }) => {
+                  if (date) setPaymentDate(date);
+                }}
+              />
+              <div style={{ height: "2.5rem", display: "flex", alignItems: "center" }}>
+                <Switch
+                  label="Fast betaling"
+                  labelPosition="right"
+                  checked={isRecurring}
+                  onChange={({ checked }) => setIsRecurring(checked)}
+                />
+              </div>
+            </div>
+            {isRecurring && (
+              <RecurringFields
+                frequencyLabel="Betalingen skal skje"
+                frequency={frequency}
+                onFrequencyChange={setFrequency}
+                endDate={endDate}
+                onEndDateChange={setEndDate}
+                minDate={paymentDate}
+              />
+            )}
+          </>
+        ) : (
+          <ConfigurableField status={status("paymentDate")} label="Betalingsdato" value={dateText(paymentDate)}>
+            {(disabled) => (
+              <DatePicker
+                label="Betalingsdato"
+                size="medium"
+                showInput
+                disabled={disabled}
+                date={paymentDate}
+                onChange={({ date }) => {
+                  if (date) setPaymentDate(date);
+                }}
+              />
+            )}
+          </ConfigurableField>
+        )}
 
       </div>
 
-      <EditPaymentActions onClose={onClose} onSave={onSave} saveDelayMs={saveDelayMs} stopped={stopped} onToggleStop={() => setStopped(!stopped)} />
+      <EditPaymentActions
+        onClose={onClose}
+        onSave={onSave}
+        saveDelayMs={saveDelayMs}
+        stopped={stopped}
+        onToggleStop={() => setStopped(!stopped)}
+        // Faste oppdrag kan ikke stoppes/gjenopprettes herfra.
+        hideStop={initialRecurring !== undefined}
+      />
     </div>
   );
 }

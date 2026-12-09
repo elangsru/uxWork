@@ -11,6 +11,7 @@ import HelpButtonInline, { HelpButtonInlineContent } from "@dnb/eufemia/componen
 import { H1, H3, P } from "@dnb/eufemia/elements";
 import { pay_from, transfer } from "@dnb/eufemia/icons";
 import FilterBox from "../paymentsOverview/FilterBox";
+import EditDomesticPaymentForm from "../paymentsOverview/EditDomesticPaymentForm";
 import EditTransferForm from "../paymentsOverview/EditTransferForm";
 import GroupCard from "../paymentsOverview/GroupCard";
 import { frequencies, type Frequency } from "../shared/RecurringFields";
@@ -499,9 +500,9 @@ export default function StandingOrders() {
                         }}
                         confirmedIds={noConfirmed}
                         onConfirm={() => {}}
-                        // Bare fast overføring kan redigeres foreløpig.
+                        // Fast overføring og fast betaling kan redigeres.
                         onRowClick={
-                          section.key === "overforing"
+                          section.key === "overforing" || section.key === "betaling"
                             ? (tx) => setEditOrder(section.rows.find((t) => t.id === tx.id) ?? null)
                             : undefined
                         }
@@ -514,25 +515,37 @@ export default function StandingOrders() {
           ))}
         </main>
       </div>
-      {/* Samme modal som overføringer på Betalingsoversikt, med «Fast
-          overføring» slått på og dato, frekvens og stoppdato forhåndsutfylt. */}
+      {/* Samme modal som på Betalingsoversikt (overføring eller betaling), med
+          «Fast overføring»/«Fast betaling» slått på og dato, frekvens og
+          stoppdato forhåndsutfylt. */}
       <Dialog
-        title="Overføring til"
+        title={editOrder?.type === "betaling" ? "Betaling til" : "Overføring til"}
         open={editOrder !== null}
         omitTriggerButton
         className="po-edit-dialog"
         onClose={() => setEditOrder(null)}
       >
         {/* Monteres på nytt for hver åpning, så feltene starter fra oppdraget. */}
-        {editOrder && (
-          <EditTransferForm
-            tx={editOrder}
-            accountName={fromAccountOf(editOrder).name}
-            onClose={() => setEditOrder(null)}
-            onSave={saveOrder}
-            recurring={{ frequency: frequencyValue(editOrder.frequency), endDate: editOrder.endDate }}
-          />
-        )}
+        {editOrder &&
+          (editOrder.type === "betaling" ? (
+            // Fast betaling bruker betalingsvisningen (som Kim Olsen på
+            // Betalingsoversikt), med «Fast betaling»-bryteren.
+            <EditDomesticPaymentForm
+              tx={editOrder}
+              accountName={fromAccountOf(editOrder).name}
+              onClose={() => setEditOrder(null)}
+              onSave={saveOrder}
+              recurring={{ frequency: frequencyValue(editOrder.frequency), endDate: editOrder.endDate }}
+            />
+          ) : (
+            <EditTransferForm
+              tx={editOrder}
+              accountName={fromAccountOf(editOrder).name}
+              onClose={() => setEditOrder(null)}
+              onSave={saveOrder}
+              recurring={{ frequency: frequencyValue(editOrder.frequency), endDate: editOrder.endDate }}
+            />
+          ))}
       </Dialog>
       <ToolsPanel
         open={toolsOpen}

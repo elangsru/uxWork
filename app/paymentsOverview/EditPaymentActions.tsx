@@ -25,6 +25,7 @@ export default function EditPaymentActions({
   stopped,
   onToggleStop,
   locked = false,
+  hideStop = false,
 }: {
   onClose: () => void;
   /** Kalles i stedet for onClose når Lagre er ferdig. */
@@ -36,6 +37,9 @@ export default function EditPaymentActions({
   /** Stopp og Slett er ikke tillatt (avdrag på lån). Knappene vises
    *  deaktivert, så det er tydelig at handlingene finnes men er sperret. */
   locked?: boolean;
+  /** Skjuler Stopp/Gjenopprett (redigering av faste oppdrag). Slett skyves
+   *  da selv helt til høyre. */
+  hideStop?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
   // Stopp/Gjenopprett venter like lenge som Lagre før tilstanden veksler.
@@ -94,6 +98,7 @@ export default function EditPaymentActions({
         </Button>
         {/* Spinner like lenge som «Response delay», som på Lagre. Teksten står
             som barn (ikke `text`) så SubmitIndicator havner etter den. */}
+        {!hideStop && (
         <Button
           variant="tertiary"
           icon={stopped ? refresh : stop}
@@ -109,6 +114,7 @@ export default function EditPaymentActions({
           {stopped ? "Gjenopprett" : "Stopp"}
           <SubmitIndicator state={toggling ? "pending" : "complete"} />
         </Button>
+        )}
         {/* status="error" er Eufemias destruktive variant av tertiærknappen. */}
         <Button
           variant="tertiary"
@@ -119,6 +125,7 @@ export default function EditPaymentActions({
           disabled={locked || busy}
           tooltip={locked || busy ? undefined : "Sletter betalingen permanent"}
           onClick={onClose}
+          style={hideStop ? { marginLeft: "auto" } : undefined}
         />
       </Flex.Horizontal>
     </>

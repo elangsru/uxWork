@@ -288,6 +288,8 @@ export default function EditTransferForm({
         stopped={stopped}
         onToggleStop={() => setStopped(!stopped)}
         locked={readOnly}
+        // Faste oppdrag kan ikke stoppes/gjenopprettes herfra.
+        hideStop={initialRecurring !== undefined}
       />
     </div>
   );
