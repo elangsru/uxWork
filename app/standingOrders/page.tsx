@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
 import ToolsPanel from "../paymentsOverview/ToolsPanel";
 import useSessionFlag from "../shared/useSessionFlag";
-import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, Filter } from "@dnb/eufemia/components";
+import { Anchor, Autocomplete, Avatar, Breadcrumb, Button, Card, Filter, Grid, Stat } from "@dnb/eufemia/components";
 // HelpButtonInline eksporteres ikke fra pakkeroten — må dyp-importeres,
 // samme som på domesticPayment.
 import HelpButtonInline, { HelpButtonInlineContent } from "@dnb/eufemia/components/help-button/HelpButtonInline";
@@ -13,7 +13,7 @@ import { pay_from, transfer } from "@dnb/eufemia/icons";
 import FilterBox from "../paymentsOverview/FilterBox";
 import GroupCard from "../paymentsOverview/GroupCard";
 import { RECIPIENT_FILTER_LABEL, recipientOptionsFor, selectedNames } from "../paymentsOverview/NameFilters";
-import { ALL_ACCOUNTS, LOCALE, accountDetails, relativeDate, type Transaction } from "../paymentsOverview/data";
+import { ALL_ACCOUNTS, LOCALE, accountDetails, isoLocalDate, relativeDate, type Transaction } from "../paymentsOverview/data";
 // Gruppekortene (GroupCard) og radene er stylet her.
 import "../paymentsOverview/paymentsOverview.css";
 
@@ -157,6 +157,38 @@ const subscribeNever = () => () => {};
 const getHydrated = () => true;
 const getHydratedOnServer = () => false;
 
+/** Sum og antall trekk fra i dag til og med `end` (ISO-dato). Ukentlige
+ *  oppdrag trekkes hver 7. dag fra neste trekk, så de kan telle flere ganger
+ *  i en måned; månedlige én gang. Bare kommende trekk: dataene vet ikke hva
+ *  som allerede er trukket. */
+function sumUntil(rows: StandingOrder[], end: string): { amount: number; count: number } {
+  let amount = 0;
+  let count = 0;
+  for (const t of rows) {
+    const [y, m, d] = t.dateValue.split("-").map(Number);
+    const step = t.frequency === "Ukentlig" ? 7 : null;
+    for (let date = new Date(y, m - 1, d); isoLocalDate(date) <= end; date.setDate(date.getDate() + (step ?? 0))) {
+      amount += t.amountNok;
+      count += 1;
+      if (step === null) break;
+    }
+  }
+  return { amount, count };
+}
+
+/** Søndag denne uken og siste dag denne måneden, som ISO-datoer. */
+function periodEnds(): { week: string; month: string } {
+  const today = new Date();
+  const sunday = new Date(today);
+  sunday.setDate(today.getDate() + ((7 - today.getDay()) % 7));
+  return { week: isoLocalDate(sunday), month: isoLocalDate(new Date(today.getFullYear(), today.getMonth() + 1, 0)) };
+}
+
+const fmtDayMonth = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(LOCALE, { day: "numeric", month: "long" });
+};
+
 // Ingen godkjenning av faste oppdrag, men GroupCard krever settet.
 const noConfirmed = new Set<string>();
 
@@ -173,6 +205,8 @@ export default function StandingOrders() {
   const [showSavingsGoals, setShowSavingsGoals] = useSessionFlag("showSavingsGoals");
   // Kontonumre på fast overføring og fast betaling; av som standard.
   const [showAccountNumber, setShowAccountNumber] = useSessionFlag("showAccountNumber");
+  // Summeringskortene (denne uken / denne måneden); av som standard.
+  const [showAggregatedSum, setShowAggregatedSum] = useSessionFlag("showAggregatedSum");
   // Én gang per montering (og per request på serveren), se buildSections.
   const [sections] = useState(buildSections);
   const [fundSection] = useState(buildFundSection);
@@ -212,6 +246,14 @@ export default function StandingOrders() {
   const visibleSections = shownSections
     .map((s) => ({ ...s, rows: s.rows.filter(matches) }))
     .filter((s) => s.rows.length > 0);
+  // Summene følger seksjonene som er slått på i Configurations (sparemål,
+  // fond), men ikke filteret. Regnes bare på klienten (datoene er relative til
+  // i dag), på serveren vises skeleton.
+  const ends = hydrated ? periodEnds() : null;
+  const summary = ends && {
+    week: sumUntil(allRows, ends.week),
+    month: sumUntil(allRows, ends.month),
+  };
   // Alle grupper åpne som standard, som på Betalingsoversikt. Nøkkelen er
   // seksjon + konto, så samme konto kan lukkes i én seksjon uten de andre.
   const [closed, setClosed] = useState<Record<string, boolean>>({});
@@ -287,6 +329,37 @@ export default function StandingOrders() {
               <Button variant="secondary" text="Ny fast betaling" href="/domesticPayment?fast=1" icon={pay_from} iconPosition="left" />
             </div>
           </div>
+
+          {/* Sum faste oppdrag denne uken og denne måneden, over filteret, side om side
+              (under hverandre på små skjermer). Eufemia Stat i Card. Bare når
+              «Show aggregated sum» er på i Configurations. */}
+          {showAggregatedSum && (
+          <Grid.Container columns={{ small: 1, medium: 2, large: 2 }} columnGap="medium" rowGap="medium">
+            {([
+              { key: "week", label: "Denne uken" },
+              { key: "month", label: "Denne måneden" },
+            ] as const).map(({ key, label }, i) => {
+              const value = summary?.[key];
+              return (
+                <Grid.Item key={key} span={{ small: "full", medium: [i + 1, i + 1], large: [i + 1, i + 1] }}>
+                  <Card style={{ height: "100%" }}>
+                    <Stat.Root skeleton={!value}>
+                      <Stat.Label>{label}</Stat.Label>
+                      <Stat.Content direction="vertical">
+                        <Stat.Currency value={value?.amount ?? 0} decimals={2} srLabel={`Sum faste oppdrag ${label.toLowerCase()}`} />
+                        <Stat.Info>
+                          {value && ends
+                            ? `${value.count} trekk til og med ${fmtDayMonth(ends[key])}`
+                            : "Laster"}
+                        </Stat.Info>
+                      </Stat.Content>
+                    </Stat.Root>
+                  </Card>
+                </Grid.Item>
+              );
+            })}
+          </Grid.Container>
+          )}
 
           {/* Samme filterboks som «Til forfall» på Betalingsoversikt:
               Belastningskonto og Mottaker øverst, filterknappen ved siden av
@@ -422,6 +495,7 @@ export default function StandingOrders() {
         onOpenChange={setToolsOpen}
         toggles={[
           { label: "Show TO account number", checked: showAccountNumber, onChange: setShowAccountNumber },
+          { label: "Show aggregated sum", checked: showAggregatedSum, onChange: setShowAggregatedSum },
           { label: "Show savings goals", checked: showSavingsGoals, onChange: setShowSavingsGoals },
           { label: "Show savings agreement fund", checked: showFundSavings, onChange: setShowFundSavings },
           ...(showFundSavings
