@@ -8,7 +8,8 @@ import { chevron_right, launch } from "@dnb/eufemia/icons";
 
 type Project = {
   label: string;
-  href: string;
+  /** Uten href finnes ingen prototype ennå: navnet vises som tekst. */
+  href?: string;
   jiraUrl?: string;
   /** Én eller flere Confluence-sider. Uten `label` vises siste ledd i URL-en. */
   confluence?: { url: string; label?: string }[];
@@ -52,6 +53,11 @@ const groups: { title: string; projects: Project[] }[] = [
         href: "/standingOrders",
         jiraUrl: "https://dnb-asa.atlassian.net/jira/browse/RCP-3682",
         confluence: [{ label: "Requirements", url: "https://dnb-asa.atlassian.net/wiki/spaces/PMDT/pages/2660106241/Standing+Order+-+Web+Modernisation+plan" }],
+      },
+      {
+        label: "Payment limits",
+        href: "/paymentLimits",
+        confluence: [{ label: "Requirements", url: "https://dnb-asa.atlassian.net/wiki/spaces/PMDT/pages/2658500696/Payment+limits+-+Web+Modernisation+plan" }],
       },
     ],
   },
@@ -173,15 +179,19 @@ export default function Home() {
                   </thead>
                   <tbody>
                     {g.projects.map((p) => (
-                      <Tr key={p.href}>
+                      <Tr key={p.label}>
                         <Td>
-                          <Button
-                            variant="tertiary"
-                            text={p.label}
-                            icon={chevron_right}
-                            iconPosition="right"
-                            href={p.href}
-                          />
+                          {p.href ? (
+                            <Button
+                              variant="tertiary"
+                              text={p.label}
+                              icon={chevron_right}
+                              iconPosition="right"
+                              href={p.href}
+                            />
+                          ) : (
+                            p.label
+                          )}
                         </Td>
                         <Td>
                           {/* Flere sider stables under hverandre i cellen. */}
