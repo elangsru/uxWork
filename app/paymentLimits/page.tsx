@@ -136,7 +136,9 @@ export default function PaymentLimits() {
             width: "100%",
           }}
         >
-          <div>
+          {/* Samme bredde som skjemaet under (488px), så ingressen brytes i
+              takt med feltene. */}
+          <div style={{ maxWidth: "488px" }}>
             <H1 size="x-large" bottom="x-small">Beløpsgrense ved betaling</H1>
             <P>
               Sett grenser for hvor mye du kan betale eller overføre ut av kontoene dine i løpet av en
