@@ -180,12 +180,25 @@ function sumUntil(rows: StandingOrder[], end: string): { amount: number; count: 
   return { amount, count };
 }
 
-/** Søndag denne uken og siste dag denne måneden, som ISO-datoer. */
-function periodEnds(): { week: string; month: string } {
+/** Lønnsdag i måneden (demo: alltid den 20.). */
+const PAYDAY = 20;
+
+/** Søndag denne uken, siste dag denne måneden og dagen før neste lønn, som
+ *  ISO-datoer, pluss selve lønnsdagen. Er det lønningsdag i dag, er neste
+ *  lønn om en måned. */
+function periodEnds(): { week: string; month: string; payday: string; nextPayday: string } {
   const today = new Date();
   const sunday = new Date(today);
   sunday.setDate(today.getDate() + ((7 - today.getDay()) % 7));
-  return { week: isoLocalDate(sunday), month: isoLocalDate(new Date(today.getFullYear(), today.getMonth() + 1, 0)) };
+  const nextPayday = new Date(today.getFullYear(), today.getMonth() + (today.getDate() >= PAYDAY ? 1 : 0), PAYDAY);
+  const dayBefore = new Date(nextPayday);
+  dayBefore.setDate(nextPayday.getDate() - 1);
+  return {
+    week: isoLocalDate(sunday),
+    month: isoLocalDate(new Date(today.getFullYear(), today.getMonth() + 1, 0)),
+    payday: isoLocalDate(dayBefore),
+    nextPayday: isoLocalDate(nextPayday),
+  };
 }
 
 const fmtDayMonth = (iso: string) => {
@@ -261,6 +274,8 @@ export default function StandingOrders() {
   const summary = ends && {
     week: sumUntil(allRows, ends.week),
     month: sumUntil(allRows, ends.month),
+    // Trekk fra i dag til og med dagen før neste lønn.
+    payday: sumUntil(allRows, ends.payday),
   };
   // Alle grupper åpne som standard, som på Betalingsoversikt. Nøkkelen er
   // seksjon + konto, så samme konto kan lukkes i én seksjon uten de andre.
@@ -348,14 +363,16 @@ export default function StandingOrders() {
             </div>
           </div>
 
-          {/* Sum faste oppdrag denne uken og denne måneden, over filteret, side om side
+          {/* Sum faste oppdrag denne uken, denne måneden og frem til lønn (den 20.),
+              over filteret, side om side
               (under hverandre på små skjermer). Eufemia Stat i Card. Bare når
               «Show aggregated sum» er på i Configurations. */}
           {showAggregatedSum && (
-          <Grid.Container columns={{ small: 1, medium: 2, large: 2 }} columnGap="medium" rowGap="medium">
+          <Grid.Container columns={{ small: 1, medium: 3, large: 3 }} columnGap="medium" rowGap="medium">
             {([
               { key: "week", label: "Denne uken" },
               { key: "month", label: "Denne måneden" },
+              { key: "payday", label: "Frem til lønn" },
             ] as const).map(({ key, label }, i) => {
               const value = summary?.[key];
               return (
@@ -367,7 +384,9 @@ export default function StandingOrders() {
                         <Stat.Currency value={value?.amount ?? 0} decimals={2} srLabel={`Sum faste oppdrag ${label.toLowerCase()}`} />
                         <Stat.Info>
                           {value && ends
-                            ? `${value.count} trekk til og med ${fmtDayMonth(ends[key])}`
+                            ? key === "payday"
+                              ? `${value.count} trekk før lønn ${fmtDayMonth(ends.nextPayday)}`
+                              : `${value.count} trekk til og med ${fmtDayMonth(ends[key])}`
                             : "Laster"}
                         </Stat.Info>
                       </Stat.Content>
