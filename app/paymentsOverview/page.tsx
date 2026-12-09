@@ -1640,15 +1640,15 @@ export default function PaymentsOverview() {
                     Oppdatert kl {updatedAt}
                   </P>
                 </div>
-                {/* Oppfordringen til tilbakemelding følger modulen: «tilbakemeldinger»
+                {/* Oppfordringen til tilbakemelding følger modulen: «tilbakemelding»
                     lenker ned til den, og den delen fjernes når modulen er slått
                     av i Tools-menyen. Setningen om gammel løsning står alltid,
                     som på Betal, Betal utland og Overføring. */}
                 <P>
                   {showFeedback && (
                     <>
-                      Gi oss gjerne <Anchor href={`#${FEEDBACK_ID}`}>tilbakemeldinger</Anchor> på hvordan du
-                      opplever den nye oversikten. Forbedringer og nye funksjoner legges til fortløpende.{" "}
+                      Gi oss en <Anchor href={`#${FEEDBACK_ID}`}>tilbakemelding</Anchor> på hvordan du opplever
+                      den nye oversikten. Forbedringer og nye funksjoner legges til fortløpende.{" "}
                     </>
                   )}
                   Du har fortsatt tilgang til{" "}
