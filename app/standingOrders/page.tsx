@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
 import ToolsPanel from "../paymentsOverview/ToolsPanel";
 import useSessionFlag from "../shared/useSessionFlag";
@@ -150,6 +150,13 @@ function accountOptionsFor(sections: Section[]) {
   ];
 }
 
+// «Er siden hydrert?» — false på serveren og under hydreringen, true etterpå.
+// Siden forhåndsrendres ved bygging, så datoer regnet ut på serveren er
+// byggedagens; de vises derfor først når klienten har tatt over.
+const subscribeNever = () => () => {};
+const getHydrated = () => true;
+const getHydratedOnServer = () => false;
+
 // Ingen godkjenning av faste oppdrag, men GroupCard krever settet.
 const noConfirmed = new Set<string>();
 
@@ -169,6 +176,7 @@ export default function StandingOrders() {
   // Én gang per montering (og per request på serveren), se buildSections.
   const [sections] = useState(buildSections);
   const [fundSection] = useState(buildFundSection);
+  const hydrated = useSyncExternalStore(subscribeNever, getHydrated, getHydratedOnServer);
   const shownSections = [
     ...sections.filter((s) => s.key !== "sparemal" || showSavingsGoals),
     ...(showFundSavings ? [fundSection] : []),
@@ -396,7 +404,8 @@ export default function StandingOrders() {
                           }))}
                         overlineFor={(tx) => {
                           const frequency = section.rows.find((t) => t.id === tx.id)?.frequency;
-                          return `Neste trekk: ${tx.date}${frequency ? ` - ${frequency}` : ""}`;
+                          // Datoen fylles inn etter hydrering, se getHydrated.
+                          return `Neste trekk: ${hydrated ? tx.date : "…"}${frequency ? ` - ${frequency}` : ""}`;
                         }}
                         confirmedIds={noConfirmed}
                         onConfirm={() => {}}

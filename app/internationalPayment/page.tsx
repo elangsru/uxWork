@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type CSSProperties } from "react";
+import { useState, useEffect, useSyncExternalStore, type CSSProperties } from "react";
 import Theme from "@dnb/eufemia/shared/Theme";
 import { Button, StepIndicator, Autocomplete, Icon, Avatar, Badge, CountryFlag, Input, InputMasked, Textarea, Switch, DatePicker, Anchor, List, FormLabel, FormStatus, Radio, Dropdown, Dialog, Skeleton, Tabs, Tooltip, Breadcrumb } from "@dnb/eufemia/components";
 // HelpButtonInline eksporteres ikke fra pakkeroten i 11.13.0 — kun HelpButton
@@ -369,6 +369,9 @@ function resolveBank(accountNumber: string, country: BankCountry | null): BankDe
   return bankByCountry[country.code] ?? null;
 }
 
+const subscribeNoop = () => () => {};
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
 export default function InternationalPayment() {
   const [selectedBankCountry, setSelectedBankCountry] = useState<BankCountry | null>(null);
   const [accountNumber, setAccountNumber] = useState("");
@@ -402,8 +405,11 @@ export default function InternationalPayment() {
   const paymentDateHelp = {
     content: "Dersom valgte betalingsdato er helg eller helligdag blir den gjennomført neste virkedag.",
   };
-  const today = new Date().toISOString().slice(0, 10);
-  const [paymentDate, setPaymentDate] = useState(today);
+  // Dagens dato leses først på klienten (samme mønster som transfer): siden
+  // forhåndsrendres ved bygging, og en dato regnet ut der er byggedagens.
+  const today = useSyncExternalStore(subscribeNoop, todayIso, () => "");
+  const [pickedDate, setPaymentDate] = useState<string | null>(null);
+  const paymentDate = pickedDate ?? today;
   const [currentStep, setCurrentStep] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
