@@ -16,7 +16,7 @@ import EditTransferForm from "../paymentsOverview/EditTransferForm";
 import GroupCard from "../paymentsOverview/GroupCard";
 import { frequencies, type Frequency } from "../shared/RecurringFields";
 import { RECIPIENT_FILTER_LABEL, recipientOptionsFor, selectedNames } from "../paymentsOverview/NameFilters";
-import { ALL_ACCOUNTS, LOCALE, accountDetails, isoLocalDate, relativeDate, type Transaction } from "../paymentsOverview/data";
+import { ALL_ACCOUNTS, LOCALE, accountDetails, fmtAmount, isoLocalDate, relativeDate, type Transaction } from "../paymentsOverview/data";
 // Gruppekortene (GroupCard) og radene er stylet her.
 import "../paymentsOverview/paymentsOverview.css";
 
@@ -493,14 +493,18 @@ export default function StandingOrders() {
                   .map((acct) => {
                     const groupKey = `${section.key}-${groupIdOf(acct)}`;
                     const withNumbers = showAccountNumber && section.showAccountNumbers;
+                    const groupRows = section.rows.filter((t) => groupIdOf(fromAccountOf(t)) === groupIdOf(acct));
+                    // Sum-rad nederst i kortet, som på Betalingsoversikt: antall og
+                    // samlet beløp for oppdragene av denne typen fra kontoen. Ingen
+                    // sum når kortet bare har ett oppdrag.
+                    const groupTotal = groupRows.reduce((sum, t) => sum + t.amountNok, 0);
                     return (
                       <GroupCard
                         key={groupKey}
                         open={!closed[groupKey]}
                         onToggle={() => toggle(groupKey)}
                         header={`Fra: ${acct.name} ${acct.number}`}
-                        rows={section.rows
-                          .filter((t) => groupIdOf(fromAccountOf(t)) === groupIdOf(acct))
+                        rows={groupRows
                           // Meldingen blir taggen under navnet; uten melding ingen tag.
                           .map((t) => ({
                             ...t,
@@ -517,6 +521,11 @@ export default function StandingOrders() {
                           // Datoen fylles inn etter hydrering, se getHydrated.
                           return `Neste trekk: ${hydrated ? tx.date : "…"}${frequency ? ` - ${frequency}` : ""}`;
                         }}
+                        sum={
+                          groupRows.length > 1
+                            ? { label: `Sum ${groupRows.length} trekk`, amounts: [{ text: fmtAmount(groupTotal) }] }
+                            : undefined
+                        }
                         confirmedIds={noConfirmed}
                         onConfirm={() => {}}
                         // Fast overføring og fast betaling kan redigeres.
